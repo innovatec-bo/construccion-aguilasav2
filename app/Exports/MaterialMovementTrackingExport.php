@@ -232,7 +232,7 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 
 		// Cantidad con signo. Saldo sin signo negativo: formato de tres secciones (positivo; negativo sin "-"; cero como 0.00)
 		$sheet->getStyle("J2:J{$lastRow}")->getNumberFormat()->setFormatCode('#,##0.00');
-		$sheet->getStyle("K2:K{$lastRow}")->getNumberFormat()->setFormatCode('#,##0.00;#,##0.00;0.00');
+		$sheet->getStyle("K2:K{$lastRow}")->getNumberFormat()->setFormatCode('#,##0.00;-#,##0.00;0.00');
 
 		// Altura de fila cómoda, igual que el inventario fisico
 		for ($r = 2; $r <= $lastRow; $r++) {
