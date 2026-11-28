@@ -3,160 +3,86 @@ namespace App\CustomLibraries;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
 /**
  * Carga de una toma de inventario fisico como UN movimiento de tipo 12 (Ajuste).
  *
- * Lo que se carga es la pestana "Ajuste" del archivo: es OBLIGATORIA (sin ella el archivo se rechaza). Debe tener una
- * fila de encabezados con "Codigo", "Ajuste NVO", "Ajuste MEO" y "Ajuste RBE" (opcionales: "Nombre del Material" y
- * "Observaciones..."). Cada valor es la cantidad CON SIGNO a sumar al almacen (NVO = estado 1, MEO = 2, RBE = 3); las
- * celdas pueden ser formulas (se calculan) o valores escritos a mano.
+ * La planilla DEBE tener la hoja "Ajuste": es lo que se carga. Sin esa hoja el archivo se rechaza (no se usa
+ * ninguna otra hoja como reemplazo). Columnas de "Ajuste": Codigo, "Ajuste NVO", "Ajuste MEO", "Ajuste RBE"
+ * (opcional: Nombre del Material y Observaciones). Cada valor es la cantidad CON SIGNO a registrar: positivo suma
+ * al almacen, negativo resta; vacio = 0. En la planilla actual son formulas (Conteo - Saldo de la hoja Inventario);
+ * se leen sus valores calculados.
  *
- * La pestana "Inventario" (saldo y conteo) es opcional y solo sirve para verificar: si existe, se compara
- * conteo - saldo contra lo que dice "Ajuste" y las diferencias se muestran como avisos; tambien permite avisar de los
- * movimientos hechos despues de generar la planilla.
+ * La hoja "Inventario" es opcional y solo informativa: aporta Saldo y Conteo a la vista previa, permite avisar si el
+ * saldo actual ya no es el de la toma y sirve de contraste (si el ajuste de la hoja "Ajuste" no coincide con
+ * Conteo - Saldo, o si una diferencia de Inventario no aparece en "Ajuste"). Lo que se graba sale siempre de "Ajuste".
+ *
+ * Estados: NVO = 1, MEO = 2, RBE = 3 (mat_material_status). La tension no se toma en cuenta.
  *
  * Uso:
  *   $importer = new PhysicalCountImporter();
  *   $preview = $importer->preview($path);                      // no escribe nada
  *   $summaryId = $importer->commit($path, '2026-11-20', $userId, $originalName);
+ *
+ * La lectura de las hojas, el analisis y la validacion son funciones estaticas sobre arreglos (sheetIndex,
+ * parseAdjustRows, parseInventoryRows y analyze): no dependen de la base de datos ni de PhpSpreadsheet.
  */
 class PhysicalCountImporter
 {
 	/** Proyecto que recibe los ajustes (codigo en wfl_projects.code_pro) */
 	const PROJECT_CODE = 'zz.99.9999';
 	const SUMMARY_TYPE_ADJUSTMENT = 12;
-	/** Pestana obligatoria (se compara sin tildes, mayusculas ni espacios de mas) */
-	const ADJUSTMENT_SHEET = 'ajuste';
-	const INVENTORY_SHEET = 'inventario';
+	/** Hoja obligatoria: es la que se carga */
+	const ADJUSTMENT_SHEET = 'Ajuste';
+	/** Hoja opcional: saldo y conteo, solo para mostrar y contrastar */
+	const INVENTORY_SHEET = 'Inventario';
 	/** Sufijo de columna => mat_material_status.id_mst */
 	const STATUS_COLUMNS = ['nvo' => 1, 'meo' => 2, 'rbe' => 3];
 	const EPSILON = 0.005;
 
-	const MONTHS = [
-		'ENERO' => 1, 'FEBRERO' => 2, 'MARZO' => 3, 'ABRIL' => 4, 'MAYO' => 5, 'JUNIO' => 6, 'JULIO' => 7,
-		'AGOSTO' => 8, 'SEPTIEMBRE' => 9, 'SETIEMBRE' => 9, 'OCTUBRE' => 10, 'NOVIEMBRE' => 11, 'DICIEMBRE' => 12
-	];
-
 	/**
-	 * Lee y valida el archivo y arma la vista previa. No escribe nada.
+	 * Lee y valida el archivo y calcula los ajustes. No escribe nada.
 	 *
 	 * @return array{
-	 *   file_hash:string, detected_date:?string, lines:array, materials:int, unchanged:int, moved_since:int,
-	 *   negative_after:int, errors:string[], warnings:string[], already_loaded:?int
+	 *   file_hash:string, lines:array, materials:int, unchanged:int, moved_since:int,
+	 *   errors:string[], warnings:string[], observations:array<string,string>, already_loaded:?int
 	 * }
 	 */
 	public function preview(string $path) : array
 	{
 		$errors = array();
 		$warnings = array();
-		$file = $this->readFile($path, $errors, $warnings);
-		$entries = $file['adjustments'];
-		$inventory = $file['inventory'];
+		$book = $this->readWorkbook($path, $errors, $warnings);
 
-		// ---- materiales del sistema ----
-		$codes = array_map('strval', array_keys($entries));
+		// ---- materiales del sistema y saldo actual ----
 		$materials = array();
-		if (count($codes) > 0)
+		$systemNow = array();
+		if (count($book['adjustments']) > 0)
 		{
+			$codes = array_map('strval', array_keys($book['adjustments']));
 			$found = DB::table('mat_materials')->whereIn('code_mat', $codes)->get(['id_mat', 'code_mat', 'description_mat']);
+			$ids = array();
 			foreach ($found as $m)
+			{
 				$materials[trim((string)$m->code_mat)][] = $m;
+				$ids[] = (int)$m->id_mat;
+			}
+			$systemNow = WarehouseStock::balances($ids);
 		}
 
-		$resolved = array();
-		foreach ($entries as $code => $entry)
-		{
-			if (!isset($materials[$code]))
-			{
-				$errors[] = "Fila {$entry['row']}: el codigo {$code} no existe en el sistema.";
-				continue;
-			}
-			if (count($materials[$code]) > 1)
-			{
-				$errors[] = "Fila {$entry['row']}: el codigo {$code} esta repetido en el catalogo de materiales.";
-				continue;
-			}
-			$material = $materials[$code][0];
-			if ($entry['name'] !== '' && $this->squash($entry['name']) !== $this->squash((string)$material->description_mat))
-				$warnings[] = "Fila {$entry['row']}: el nombre del archivo ({$entry['name']}) no coincide con el del sistema ({$material->description_mat}) para el codigo {$code}.";
-			$resolved[$code] = array('material' => $material, 'entry' => $entry);
-		}
-
-		// ---- verificacion cruzada con la pestana Inventario (si existe) ----
-		if (count($inventory) > 0)
-			$this->crossCheck($entries, $inventory, $warnings);
-
-		// ---- saldo actual del sistema ----
-		$ids = array();
-		foreach ($resolved as $item)
-			$ids[] = (int)$item['material']->id_mat;
-		$systemNow = WarehouseStock::balances($ids);
-
-		// ---- lineas ----
-		$lines = array();
-		$moved = 0;
-		$negative = 0;
-		$adjustedMaterials = array();
-		foreach ($resolved as $code => $item)
-		{
-			$material = $item['material'];
-			foreach ($item['entry']['adjustments'] as $statusId => $adjustment)
-			{
-				if (abs($adjustment) < self::EPSILON)
-					continue;
-
-				$now = round((float)($systemNow[WarehouseStock::key($material->id_mat, $statusId)] ?? 0.0), 2);
-				$final = round($now + $adjustment, 2);
-
-				// con la pestana Inventario se sabe que saldo tenia el sistema al generar la planilla
-				$saldo = $inventory[$code][$statusId]['saldo'] ?? null;
-				$conteo = $inventory[$code][$statusId]['conteo'] ?? null;
-				$hasMoved = $saldo !== null && abs($now - $saldo) > self::EPSILON;
-				$isNegative = $final < -self::EPSILON;
-				if ($hasMoved)
-					$moved++;
-				if ($isNegative)
-					$negative++;
-
-				$adjustedMaterials[$code] = true;
-				$lines[] = array(
-					'row' => $item['entry']['row'],
-					'material_id' => (int)$material->id_mat,
-					'code' => (string)$code,
-					'name' => $material->description_mat,
-					'status_id' => $statusId,
-					'status' => $this->statusLabel($statusId),
-					'saldo' => $saldo,
-					'conteo' => $conteo,
-					'adjustment' => $adjustment,
-					'system_now' => $now,
-					'final' => $final,
-					'moved_since' => $hasMoved,
-					'negative_after' => $isNegative
-				);
-			}
-		}
-
-		if ($moved > 0)
-			$warnings[] = "{$moved} linea(s) tienen movimientos posteriores a la toma (el saldo actual ya no es el de la planilla). Se carga el ajuste tal como esta en la pestana Ajuste.";
-		if ($negative > 0)
-			$warnings[] = "{$negative} linea(s) quedarian con saldo negativo despues del ajuste (columna Saldo final): hubo salidas posteriores a la toma que superan lo contado. Revisalas antes de cargar.";
+		$analysis = self::analyze($book['adjustments'], $book['inventory'], $materials, $systemNow);
 
 		$hash = sha1_file($path);
 		return array(
 			'file_hash' => $hash,
-			'detected_date' => $file['detected_date'],
-			'lines' => $lines,
-			'materials' => count($adjustedMaterials),
-			'unchanged' => count($resolved) - count($adjustedMaterials),
-			'moved_since' => $moved,
-			'negative_after' => $negative,
-			'errors' => $errors,
-			'warnings' => $warnings,
+			'lines' => $analysis['lines'],
+			'materials' => $analysis['materials'],
+			'unchanged' => $analysis['unchanged'],
+			'moved_since' => $analysis['moved_since'],
+			'errors' => array_merge($errors, $analysis['errors']),
+			'warnings' => array_merge($warnings, $analysis['warnings']),
+			'observations' => $analysis['observations'],
 			'already_loaded' => $this->findLoaded($hash)
 		);
 	}
@@ -176,15 +102,15 @@ class PhysicalCountImporter
 		if ($preview['already_loaded'] !== null)
 			throw new \RuntimeException("Este archivo ya se cargo (movimiento #{$preview['already_loaded']}).");
 		if (count($preview['lines']) === 0)
-			throw new \RuntimeException('La pestana Ajuste no tiene diferencias: no hay nada que ajustar.');
+			throw new \RuntimeException('No hay diferencias en la hoja "' . self::ADJUSTMENT_SHEET . '": no hay nada que ajustar.');
 
 		$projectId = DB::table('wfl_projects')->where('code_pro', self::PROJECT_CODE)->where('deleted_pro', '!=', 1)->value('id_pro');
 		if ($projectId === null)
 			throw new \RuntimeException('No existe el proyecto de ajustes ' . self::PROJECT_CODE . '.');
 
 		$date = Carbon::parse($entryDate)->endOfDay()->format('Y-m-d H:i:s');
-		$detail = $this->buildDetail($entryDate, $originalName, $preview['file_hash'], $path);
 		$hash = $preview['file_hash'];
+		$detail = self::buildDetail($entryDate, $originalName, $hash, $preview['observations']);
 
 		return DB::transaction(function () use ($preview, $projectId, $date, $detail, $userId, $hash) {
 			$summaries = DB::table('mat_materials_summary')
@@ -247,115 +173,84 @@ class PhysicalCountImporter
 		});
 	}
 
-	/**
-	 * Fecha de la toma escrita en el titulo ("... REALIZADO EL 20 DE NOVIEMBRE DE 2026") como Y-m-d, o null.
-	 */
-	public static function parseSpanishDate(string $text) : ?string
-	{
-		$text = strtoupper(strtr($text, array(
-			'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n',
-			'Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U', 'Ñ' => 'N'
-		)));
-		if (!preg_match('/REALIZADO\s+EL\s+(\d{1,2})\s+DE\s+([A-Z]+)\s+DE\s+(\d{4})/', $text, $m))
-			return null;
-		if (!isset(self::MONTHS[$m[2]]))
-			return null;
-		$day = (int)$m[1];
-		$month = self::MONTHS[$m[2]];
-		$year = (int)$m[3];
-		return checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : null;
-	}
-
+	// ------------------------------------------------------------------------------------------------
+	// Lectura del archivo (unica parte que usa PhpSpreadsheet)
 	// ------------------------------------------------------------------------------------------------
 
 	/**
-	 * Abre el archivo y lee la pestana Ajuste (obligatoria) y, si existe, Inventario.
-	 *
-	 * @return array{adjustments:array, inventory:array, detected_date:?string}
+	 * Abre el libro y devuelve ['adjustments' => [...], 'inventory' => [...]|null].
+	 * Sin la hoja "Ajuste" agrega un error y 'adjustments' queda vacio.
 	 */
-	private function readFile(string $path, array &$errors, array &$warnings) : array
+	private function readWorkbook(string $path, array &$errors, array &$warnings) : array
 	{
-		$empty = array('adjustments' => array(), 'inventory' => array(), 'detected_date' => null);
+		$result = array('adjustments' => array(), 'inventory' => null);
 
-		$reader = IOFactory::createReaderForFile($path);
-		$reader->setReadDataOnly(true);
-		$spreadsheet = $reader->load($path);
-
-		$adjustSheet = $this->findSheet($spreadsheet, self::ADJUSTMENT_SHEET);
-		if ($adjustSheet === null)
+		try
 		{
-			$errors[] = 'El archivo no tiene la pestana "Ajuste", que es obligatoria: de ahi se leen los ajustes que se cargan.';
-			return $empty;
-		}
+			$reader = IOFactory::createReaderForFile($path);
+			$reader->setReadDataOnly(true);
+			$book = $reader->load($path);
 
-		$adjustData = $adjustSheet->toArray(null, true, false, false);
-		$detectedDate = null;
-		foreach (array_slice($adjustData, 0, 3) as $row)
+			$names = $book->getSheetNames();
+			$adjustIndex = self::sheetIndex($names, self::ADJUSTMENT_SHEET);
+			if ($adjustIndex === null)
+			{
+				$errors[] = 'La planilla no tiene la hoja "' . self::ADJUSTMENT_SHEET . '", que es obligatoria. Hojas encontradas: '
+					. (count($names) > 0 ? implode(', ', $names) : '(ninguna)') . '.';
+				$book->disconnectWorksheets();
+				return $result;
+			}
+
+			// calculateFormulas = true: la hoja "Ajuste" son formulas (=Inventario!E4-Inventario!D4)
+			$result['adjustments'] = self::parseAdjustRows($book->getSheet($adjustIndex)->toArray(null, true, false, false), $errors);
+
+			$inventoryIndex = self::sheetIndex($names, self::INVENTORY_SHEET);
+			if ($inventoryIndex !== null)
+				$result['inventory'] = self::parseInventoryRows($book->getSheet($inventoryIndex)->toArray(null, true, false, false), $errors, $warnings);
+
+			$book->disconnectWorksheets();
+		}
+		catch (\Throwable $e)
 		{
-			foreach ($row as $cell)
-			{
-				if (is_string($cell) && $detectedDate === null)
-					$detectedDate = self::parseSpanishDate($cell);
-			}
+			$errors[] = 'No se pudo leer el archivo: ' . $e->getMessage();
+			$result['adjustments'] = array();
 		}
-
-		$adjustments = $this->parseAdjustSheet($adjustData, $errors);
-
-		$inventory = array();
-		$inventorySheet = $this->findSheet($spreadsheet, self::INVENTORY_SHEET);
-		if ($inventorySheet !== null)
-		{
-			try
-			{
-				$inventory = $this->parseInventorySheet($inventorySheet->toArray(null, true, false, false));
-			}
-			catch (\Throwable $e)
-			{
-				$warnings[] = 'No se pudo leer la pestana Inventario para la verificacion cruzada: ' . $e->getMessage();
-			}
-		}
-
-		return array('adjustments' => $adjustments, 'inventory' => $inventory, 'detected_date' => $detectedDate);
+		return $result;
 	}
 
-	private function findSheet(Spreadsheet $spreadsheet, string $name) : ?\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet
-	{
-		foreach ($spreadsheet->getSheetNames() as $title)
-		{
-			if ($this->norm($title) === $name)
-				return $spreadsheet->getSheetByName($title);
-		}
-		return null;
-	}
+	// ------------------------------------------------------------------------------------------------
+	// Logica pura (sin base de datos ni PhpSpreadsheet)
+	// ------------------------------------------------------------------------------------------------
 
-	/** @return array{0:int,1:array<string,int>}|null fila de encabezados y mapa "encabezado normalizado" => columna */
-	private function locateHeader(array $data) : ?array
+	/**
+	 * Posicion de la hoja con ese nombre (sin distinguir mayusculas, tildes ni espacios sobrantes), o null.
+	 *
+	 * @param string[] $names
+	 */
+	public static function sheetIndex(array $names, string $wanted) : ?int
 	{
-		foreach ($data as $i => $row)
+		$wanted = self::norm($wanted);
+		foreach (array_values($names) as $i => $name)
 		{
-			foreach ($row as $cell)
-			{
-				if ($this->norm($cell) === 'codigo')
-				{
-					$cols = array();
-					foreach ($row as $c => $label)
-						$cols[$this->norm($label)] = $c;
-					return array($i, $cols);
-				}
-			}
+			if (self::norm($name) === $wanted)
+				return $i;
 		}
 		return null;
 	}
 
 	/**
-	 * Pestana Ajuste => ["codigo" => ['row','name','obs','adjustments' => [statusId => float]]].
+	 * Filas de la hoja "Ajuste" => ["codigo" => ['row','name','obs','statuses' => [statusId => cantidad con signo]]].
+	 * Una celda vacia vale 0. Solo hay claves de estado para las columnas "Ajuste XXX" que existen.
+	 *
+	 * @param array $data resultado de Worksheet::toArray() (fila 0 = fila 1 de Excel)
 	 */
-	private function parseAdjustSheet(array $data, array &$errors) : array
+	public static function parseAdjustRows(array $data, array &$errors) : array
 	{
-		$header = $this->locateHeader($data);
+		$sheet = '"' . self::ADJUSTMENT_SHEET . '"';
+		$header = self::locateHeader($data);
 		if ($header === null)
 		{
-			$errors[] = 'En la pestana "Ajuste" no se encontro la fila de encabezados (una celda con "Codigo").';
+			$errors[] = "La hoja {$sheet} no tiene la fila de encabezados (una celda con \"Codigo\").";
 			return array();
 		}
 		list($headerIndex, $cols) = $header;
@@ -363,147 +258,267 @@ class PhysicalCountImporter
 		$statusCols = array();
 		foreach (self::STATUS_COLUMNS as $suffix => $statusId)
 		{
-			if (!isset($cols['ajuste ' . $suffix]))
-			{
-				$errors[] = 'En la pestana "Ajuste" falta la columna "Ajuste ' . strtoupper($suffix) . '".';
-				continue;
-			}
-			$statusCols[$statusId] = $cols['ajuste ' . $suffix];
+			if (isset($cols['ajuste ' . $suffix]))
+				$statusCols[$statusId] = $cols['ajuste ' . $suffix];
 		}
-		if (count($statusCols) < count(self::STATUS_COLUMNS))
-			return array();
-
-		$nameCol = $cols['nombre del material'] ?? null;
-		$obsCol = null;
-		foreach ($cols as $label => $c)
+		if (count($statusCols) === 0)
 		{
-			if (strpos((string)$label, 'observaciones') === 0)
-				$obsCol = $c;
+			$errors[] = "La hoja {$sheet} no tiene ninguna columna \"Ajuste NVO\", \"Ajuste MEO\" o \"Ajuste RBE\".";
+			return array();
 		}
+		$nameCol = $cols['nombre del material'] ?? null;
+		$obsCol = self::observationsColumn($cols);
 
 		$entries = array();
 		for ($i = $headerIndex + 1; $i < count($data); $i++)
 		{
 			$row = $data[$i];
 			$excelRow = $i + 1;
-			$code = $this->normalizeCode($row[$cols['codigo']] ?? null);
+			$code = self::normalizeCode($row[$cols['codigo']] ?? null);
 			if ($code === '')
 				continue;
 			if (isset($entries[$code]))
 			{
-				$errors[] = "Fila {$excelRow}: el codigo {$code} esta repetido (primera vez en la fila {$entries[$code]['row']}).";
+				$errors[] = "Hoja {$sheet}, fila {$excelRow}: el codigo {$code} esta repetido (primera vez en la fila {$entries[$code]['row']}).";
 				continue;
 			}
 
-			$adjustments = array();
+			$statuses = array();
 			foreach ($statusCols as $statusId => $col)
 			{
-				$value = $this->parseNumber($row[$col] ?? null, $ok);
+				$value = self::parseNumber($row[$col] ?? null, $ok);
 				if (!$ok)
 				{
-					$errors[] = "Fila {$excelRow}: valor no numerico en Ajuste " . $this->statusLabel($statusId) . " (codigo {$code}): " . $this->printable($row[$col] ?? null);
+					$errors[] = "Hoja {$sheet}, fila {$excelRow}: valor no numerico (" . self::cellText($row[$col] ?? null) . ") en " . self::statusLabel($statusId) . " del codigo {$code}.";
 					continue;
 				}
-				$adjustments[$statusId] = $value ?? 0.0;
+				$statuses[$statusId] = $value ?? 0.0;
 			}
 
 			$entries[$code] = array(
 				'row' => $excelRow,
 				'name' => $nameCol !== null ? trim((string)($row[$nameCol] ?? '')) : '',
 				'obs' => $obsCol !== null ? trim((string)($row[$obsCol] ?? '')) : '',
-				'adjustments' => $adjustments
+				'statuses' => $statuses
 			);
 		}
 
 		if (count($entries) === 0)
-			$errors[] = 'La pestana "Ajuste" no tiene filas de materiales.';
+			$errors[] = "La hoja {$sheet} no tiene filas de materiales.";
 		return $entries;
 	}
 
 	/**
-	 * Pestana Inventario (solo verificacion) => ["codigo" => [statusId => ['saldo' => float, 'conteo' => ?float]]].
-	 * Lo ilegible se ignora: aqui no se valida nada.
+	 * Filas de la hoja "Inventario" => ["codigo" => ['row','obs','statuses' => [statusId => ['saldo'=>float,'conteo'=>?float]]]].
+	 * Saldo vacio = 0; conteo vacio = null. Devuelve null si la hoja no se puede usar (solo se pierde el contraste).
+	 *
+	 * @param array $data resultado de Worksheet::toArray()
 	 */
-	private function parseInventorySheet(array $data) : array
+	public static function parseInventoryRows(array $data, array &$errors, array &$warnings) : ?array
 	{
-		$header = $this->locateHeader($data);
+		$sheet = '"' . self::INVENTORY_SHEET . '"';
+		$header = self::locateHeader($data);
 		if ($header === null)
-			return array();
+		{
+			$warnings[] = "La hoja {$sheet} no tiene la fila de encabezados: se ignora (no se mostraran saldo y conteo).";
+			return null;
+		}
 		list($headerIndex, $cols) = $header;
 
 		$pairs = array();
 		foreach (self::STATUS_COLUMNS as $suffix => $statusId)
 		{
-			if (isset($cols['saldo ' . $suffix], $cols['conteo ' . $suffix]))
+			if (isset($cols['saldo ' . $suffix]) && isset($cols['conteo ' . $suffix]))
 				$pairs[$statusId] = array($cols['saldo ' . $suffix], $cols['conteo ' . $suffix]);
 		}
+		if (count($pairs) === 0)
+		{
+			$warnings[] = "La hoja {$sheet} no tiene columnas \"Saldo XXX\" y \"Conteo XXX\": se ignora (no se mostraran saldo y conteo).";
+			return null;
+		}
+		$obsCol = self::observationsColumn($cols);
 
-		$inventory = array();
+		$entries = array();
 		for ($i = $headerIndex + 1; $i < count($data); $i++)
 		{
-			$code = $this->normalizeCode($data[$i][$cols['codigo']] ?? null);
+			$row = $data[$i];
+			$excelRow = $i + 1;
+			$code = self::normalizeCode($row[$cols['codigo']] ?? null);
 			if ($code === '')
 				continue;
-			foreach ($pairs as $statusId => list($sCol, $nCol))
+			if (isset($entries[$code]))
 			{
-				$saldo = $this->parseNumber($data[$i][$sCol] ?? null, $okS);
-				$conteo = $this->parseNumber($data[$i][$nCol] ?? null, $okN);
-				$inventory[$code][$statusId] = array(
-					'saldo' => ($okS && $saldo !== null) ? $saldo : 0.0,
-					'conteo' => $okN ? $conteo : null
-				);
+				$warnings[] = "Hoja {$sheet}, fila {$excelRow}: el codigo {$code} esta repetido; se usa la fila {$entries[$code]['row']}.";
+				continue;
 			}
+
+			$statuses = array();
+			foreach ($pairs as $statusId => list($saldoCol, $conteoCol))
+			{
+				$saldo = self::parseNumber($row[$saldoCol] ?? null, $okSaldo);
+				$conteo = self::parseNumber($row[$conteoCol] ?? null, $okConteo);
+				if (!$okSaldo || !$okConteo)
+				{
+					$warnings[] = "Hoja {$sheet}, fila {$excelRow}: valor no numerico en " . self::statusLabel($statusId) . " del codigo {$code}; no se contrasta ese estado.";
+					continue;
+				}
+				if ($conteo !== null && $conteo < 0)
+				{
+					$errors[] = "Hoja {$sheet}, fila {$excelRow}: conteo negativo en " . self::statusLabel($statusId) . " del codigo {$code}.";
+					continue;
+				}
+				$statuses[$statusId] = array('saldo' => $saldo ?? 0.0, 'conteo' => $conteo);
+			}
+
+			$entries[$code] = array(
+				'row' => $excelRow,
+				'obs' => $obsCol !== null ? trim((string)($row[$obsCol] ?? '')) : '',
+				'statuses' => $statuses
+			);
 		}
-		return $inventory;
+		return $entries;
 	}
 
 	/**
-	 * Compara lo que dice "Ajuste" con conteo - saldo de "Inventario". Solo avisa: un ajuste escrito a mano es valido.
+	 * Cruza la hoja "Ajuste" con el catalogo, el saldo actual y (si existe) la hoja "Inventario".
+	 * Lo que se graba sale SIEMPRE de $adjust; $inventory solo aporta saldo, conteo y avisos.
+	 *
+	 * @param array $adjust         parseAdjustRows()
+	 * @param array|null $inventory parseInventoryRows() o null si no hay hoja Inventario utilizable
+	 * @param array $materialsByCode ["codigo" => [objeto/arreglo con id_mat, code_mat, description_mat, ...]]
+	 * @param array $systemNow      WarehouseStock::balances(): ["materialId|statusId" => saldo actual]
+	 * @return array{lines:array, materials:int, unchanged:int, moved_since:int, errors:string[], warnings:string[], observations:array}
 	 */
-	private function crossCheck(array $entries, array $inventory, array &$warnings) : void
+	public static function analyze(array $adjust, ?array $inventory, array $materialsByCode, array $systemNow) : array
 	{
-		foreach ($entries as $code => $entry)
+		$errors = array();
+		$warnings = array();
+		$lines = array();
+		$observations = array();
+		$moved = 0;
+		$unchanged = 0;
+		$materialsWithLines = 0;
+		$sheet = '"' . self::ADJUSTMENT_SHEET . '"';
+
+		foreach ($adjust as $code => $entry)
 		{
-			if (!isset($inventory[$code]))
+			$code = (string)$code;
+			$matches = $materialsByCode[$code] ?? array();
+			if (count($matches) === 0)
 			{
-				$warnings[] = "Fila {$entry['row']}: el codigo {$code} esta en la pestana Ajuste pero no en Inventario.";
+				$errors[] = "Hoja {$sheet}, fila {$entry['row']}: el codigo {$code} no existe en el sistema.";
 				continue;
 			}
-			foreach ($entry['adjustments'] as $statusId => $adjustment)
+			if (count($matches) > 1)
 			{
-				$conteo = $inventory[$code][$statusId]['conteo'] ?? null;
-				if ($conteo === null)
+				$errors[] = "Hoja {$sheet}, fila {$entry['row']}: el codigo {$code} esta repetido en el catalogo de materiales.";
+				continue;
+			}
+			$material = (object)$matches[0];
+			if ($entry['name'] !== '' && self::squash($entry['name']) !== self::squash((string)$material->description_mat))
+				$warnings[] = "Hoja {$sheet}, fila {$entry['row']}: el nombre del archivo ({$entry['name']}) no coincide con el del sistema ({$material->description_mat}) para el codigo {$code}.";
+
+			$inv = $inventory[$code] ?? null;
+			$obs = $entry['obs'] !== '' ? $entry['obs'] : ($inv['obs'] ?? '');
+			if ($obs !== '')
+				$observations[$code] = $obs;
+
+			$hasLines = false;
+			foreach ($entry['statuses'] as $statusId => $quantity)
+			{
+				$quantity = round($quantity, 2);
+				if (abs($quantity) < self::EPSILON)
 					continue;
-				$expected = round($conteo - $inventory[$code][$statusId]['saldo'], 2);
-				if (abs($adjustment - $expected) > self::EPSILON)
+				$hasLines = true;
+
+				$counts = $inv['statuses'][$statusId] ?? null;
+				$saldo = $counts !== null ? $counts['saldo'] : null;
+				$conteo = $counts !== null ? $counts['conteo'] : null;
+				$now = round((float)($systemNow[WarehouseStock::key($material->id_mat, $statusId)] ?? 0.0), 2);
+				$hasMoved = $saldo !== null && abs($now - $saldo) > self::EPSILON;
+				if ($hasMoved)
+					$moved++;
+
+				$lines[] = array(
+					'row' => $entry['row'],
+					'material_id' => (int)$material->id_mat,
+					'code' => $code,
+					'name' => $material->description_mat,
+					'status_id' => $statusId,
+					'status' => self::statusLabel($statusId),
+					'saldo' => $saldo,
+					'conteo' => $conteo,
+					'adjustment' => $quantity,
+					'system_now' => $now,
+					'moved_since' => $hasMoved
+				);
+			}
+			if ($hasLines)
+				$materialsWithLines++;
+			else
+				$unchanged++;
+		}
+
+		// ---- contraste con la hoja Inventario (no cambia lo que se graba) ----
+		if ($inventory === null)
+		{
+			$warnings[] = 'La planilla no tiene una hoja "' . self::INVENTORY_SHEET . '" utilizable: no se muestran saldo y conteo ni se detectan movimientos posteriores a la toma.';
+		}
+		else
+		{
+			foreach ($inventory as $code => $inv)
+			{
+				$code = (string)$code;
+				foreach ($inv['statuses'] as $statusId => $counts)
 				{
-					$warnings[] = "Fila {$entry['row']}: codigo {$code} " . $this->statusLabel($statusId)
-						. ": la pestana Ajuste dice {$adjustment} pero conteo - saldo en Inventario da {$expected}. Se carga lo de Ajuste.";
+					$label = self::statusLabel($statusId);
+					if ($counts['conteo'] === null && abs($counts['saldo']) > self::EPSILON)
+						$errors[] = "Hoja \"" . self::INVENTORY_SHEET . "\", fila {$inv['row']}: el codigo {$code} tiene saldo {$counts['saldo']} en {$label} pero el conteo esta vacio (escribe 0 si no hay material).";
+
+					$expected = round(($counts['conteo'] ?? 0.0) - $counts['saldo'], 2);
+					$actual = $adjust[$code]['statuses'][$statusId] ?? null;
+					if ($actual === null)
+					{
+						if (abs($expected) > self::EPSILON)
+							$errors[] = "Hoja \"" . self::INVENTORY_SHEET . "\", fila {$inv['row']}: el codigo {$code} tiene una diferencia de {$expected} en {$label}, pero la hoja {$sheet} no la incluye (falta la fila o la columna); no se ajustaria.";
+					}
+					elseif (abs(round($actual, 2) - $expected) > self::EPSILON)
+					{
+						$warnings[] = "Hoja {$sheet}, fila {$adjust[$code]['row']}: el ajuste de {$code} en {$label} es " . round($actual, 2) . " pero Conteo - Saldo de la hoja \"" . self::INVENTORY_SHEET . "\" da {$expected}. Se carga " . round($actual, 2) . " (el de la hoja {$sheet}).";
+					}
 				}
 			}
+			foreach ($adjust as $code => $entry)
+			{
+				if (!isset($inventory[(string)$code]))
+					$warnings[] = "Hoja {$sheet}, fila {$entry['row']}: el codigo {$code} no aparece en la hoja \"" . self::INVENTORY_SHEET . "\".";
+			}
 		}
-		foreach ($inventory as $code => $_)
-		{
-			if (!isset($entries[$code]))
-				$warnings[] = "El codigo {$code} esta en la pestana Inventario pero no en Ajuste: no se ajusta.";
-		}
+
+		if ($moved > 0)
+			$warnings[] = "{$moved} linea(s) tienen movimientos posteriores a la toma (el saldo actual ya no es el de la hoja \"" . self::INVENTORY_SHEET . "\"). El ajuste de la hoja {$sheet} se carga tal cual.";
+
+		return array(
+			'lines' => $lines,
+			'materials' => $materialsWithLines,
+			'unchanged' => $unchanged,
+			'moved_since' => $moved,
+			'errors' => $errors,
+			'warnings' => $warnings,
+			'observations' => $observations
+		);
 	}
 
-	private function buildDetail(string $entryDate, ?string $originalName, string $hash, string $path) : string
+	// ------------------------------------------------------------------------------------------------
+
+	private static function buildDetail(string $entryDate, ?string $originalName, string $hash, array $observations) : string
 	{
 		$text = 'Toma de inventario del ' . Carbon::parse($entryDate)->format('d/m/Y');
 		if ($originalName)
 			$text .= ' - ' . $originalName;
 		$text .= " [sha1:{$hash}]";
-
-		$errors = array();
-		$warnings = array();
-		$file = $this->readFile($path, $errors, $warnings);
-		foreach ($file['adjustments'] as $code => $entry)
-		{
-			if ($entry['obs'] !== '')
-				$text .= "\nObs. {$code}: {$entry['obs']}";
-		}
+		foreach ($observations as $code => $obs)
+			$text .= "\nObs. {$code}: {$obs}";
 		return $text;
 	}
 
@@ -518,31 +533,63 @@ class PhysicalCountImporter
 		return $id === null ? null : (int)$id;
 	}
 
-	private function statusLabel(int $statusId) : string
+	/** [indice de la fila de encabezados, ["encabezado normalizado" => columna]] buscando una celda "Codigo", o null */
+	private static function locateHeader(array $data) : ?array
+	{
+		foreach ($data as $i => $row)
+		{
+			foreach ($row as $cell)
+			{
+				if (self::norm($cell) === 'codigo')
+				{
+					$cols = array();
+					foreach ($row as $c => $label)
+					{
+						$key = self::norm($label);
+						if ($key !== '' && !isset($cols[$key]))
+							$cols[$key] = $c;
+					}
+					return array($i, $cols);
+				}
+			}
+		}
+		return null;
+	}
+
+	private static function observationsColumn(array $cols) : ?int
+	{
+		foreach ($cols as $label => $c)
+		{
+			if (strpos($label, 'observaciones') === 0)
+				return $c;
+		}
+		return null;
+	}
+
+	private static function statusLabel(int $statusId) : string
 	{
 		$suffix = array_search($statusId, self::STATUS_COLUMNS, true);
 		return $suffix === false ? (string)$statusId : strtoupper($suffix);
 	}
 
 	/** "ABC  X" y "abc x" se consideran iguales */
-	private function squash(string $text) : string
+	private static function squash(string $text) : string
 	{
-		return Str::lower(preg_replace('/\s+/', ' ', trim($text)));
+		return mb_strtolower(preg_replace('/\s+/u', ' ', trim($text)));
 	}
 
-	/** texto en minusculas, sin tildes y sin espacios repetidos */
-	private function norm($value) : string
+	/** minusculas, sin tildes y sin espacios repetidos */
+	private static function norm($value) : string
 	{
-		return $this->squash(Str::ascii((string)$value));
-	}
-
-	private function printable($value) : string
-	{
-		return mb_substr(trim((string)$value), 0, 40);
+		$text = strtr((string)$value, array(
+			'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n',
+			'Á' => 'a', 'É' => 'e', 'Í' => 'i', 'Ó' => 'o', 'Ú' => 'u', 'Ü' => 'u', 'Ñ' => 'n'
+		));
+		return self::squash($text);
 	}
 
 	/** 1, 1.0 y "1" dan "1"; vacio da "" */
-	private function normalizeCode($value) : string
+	private static function normalizeCode($value) : string
 	{
 		if ($value === null)
 			return '';
@@ -552,7 +599,7 @@ class PhysicalCountImporter
 	}
 
 	/** null si esta vacio; $ok = false si no es un numero ("13,5" se acepta) */
-	private function parseNumber($value, &$ok) : ?float
+	private static function parseNumber($value, &$ok) : ?float
 	{
 		$ok = true;
 		if ($value === null || (is_string($value) && trim($value) === ''))
@@ -563,5 +610,11 @@ class PhysicalCountImporter
 			return round((float)str_replace(',', '.', trim($value)), 2);
 		$ok = false;
 		return null;
+	}
+
+	/** texto corto de una celda para mensajes de error */
+	private static function cellText($value) : string
+	{
+		return is_scalar($value) ? mb_substr((string)$value, 0, 30) : gettype($value);
 	}
 }

@@ -14,8 +14,8 @@ use Maatwebsite\Excel\Facades\Excel;
 /**
  * Carga de una toma de inventario fisico como un movimiento de tipo 12 (Ajuste).
  *
- * Flujo: se sube la planilla (la que genera MaterialPhysicalInventoryExport, ya llenada con los conteos),
- * se muestra una vista previa con los ajustes (conteo - saldo del archivo, por material y estado) y, al confirmar,
+ * Flujo: se sube la planilla de la toma, que DEBE tener la hoja "Ajuste" (es la que se carga; la hoja "Inventario" es opcional
+ * y solo aporta saldo y conteo). Se muestra una vista previa con los ajustes por material y estado y, al confirmar,
  * PhysicalCountImporter crea UN movimiento de ajuste en el proyecto de ajustes, en una transaccion.
  *
  * Toda la logica de lectura, validacion y escritura esta en PhysicalCountImporter; aqui solo hay interfaz.
@@ -61,7 +61,7 @@ class MaterialSummaryAdjustment extends Component
             'file.required'             => 'Selecciona la planilla de la toma de inventario.',
             'file.file'                 => 'No se pudo subir el archivo.',
             'file.uploaded'             => 'No se pudo subir el archivo.',
-            'file.mimes'                => 'El archivo debe ser una planilla de Excel (.xlsx o .xls).',
+            'file.mimes'                => 'El archivo debe ser una planilla de Excel (.xlsx o .xls) con una hoja llamada "Ajuste".',
             'file.max'                  => 'El archivo no puede superar los 10 MB.',
             'entryDate.required'        => 'Indica la fecha de la toma.',
             'entryDate.date'            => 'La fecha de la toma no es valida.',
@@ -144,10 +144,9 @@ class MaterialSummaryAdjustment extends Component
     /** Planilla para hacer el conteo: saldo actual del sistema y columnas de conteo vacias */
     public function downloadTemplate()
     {
-        $fileName = now()->format('Y-m-d H.i.s') . ' - Toma De Inventario.xlsx';
         return Excel::download(
             new MaterialPhysicalInventoryExport(),
-            $fileName
+            'toma-de-inventario-' . now()->format('Y-m-d_His') . '.xlsx'
         );
     }
 

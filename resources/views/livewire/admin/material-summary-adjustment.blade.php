@@ -13,21 +13,16 @@
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-start mb-3">
                 <div>
-                    <h5 class="mb-1">Cargar ajuste de inventario fisico</h5>
+                    <h5 class="mb-1">Cargar toma de inventario fisico</h5>
                     <p class="text-muted mb-0">
-                        Sube la planilla con los conteos. Se calcula el ajuste (conteo - saldo de la planilla) por material y estado
-                        y se registra como un movimiento de tipo <em>Ajuste</em> en el proyecto de ajustes.
+                        Sube la planilla de la toma. Se carga lo que dice la hoja <strong>Ajuste</strong> (obligatoria): la cantidad a sumar
+                        o restar por material y estado, que se registra como un movimiento de tipo <em>Ajuste</em> en el proyecto de ajustes.
+                        La hoja <em>Inventario</em> solo se usa para mostrar saldo y conteo y para contrastar.
                     </p>
                 </div>
-                {{-- <button type="button" class="btn btn-outline-secondary btn-sm" wire:click="downloadTemplate" wire:loading.attr="disabled" wire:target="downloadTemplate">
+                <button type="button" class="btn btn-outline-secondary btn-sm" wire:click="downloadTemplate" wire:loading.attr="disabled" wire:target="downloadTemplate">
                     Descargar planilla de conteo
-                </button> --}}
-                <a class="btn btn-label-secondary" href="javascript:void(0);" wire:click="downloadTemplate">
-                    <span>
-                        <i class="icon-base ti ti-download me-0 me-sm-1 icon-16px"></i>
-                        <span class="d-none d-sm-inline-block">Inventario general</span>
-                    </span>
-                </a>
+                </button>
             </div>
 
             <div class="row">
@@ -35,6 +30,7 @@
                     <label class="form-label" for="adjustment-file">Planilla de la toma (.xlsx)</label>
                     <input id="adjustment-file" type="file" class="form-control" wire:model="file" accept=".xlsx,.xls">
                     <div class="small text-muted" wire:loading wire:target="file">Subiendo y analizando el archivo...</div>
+                    <div class="small text-muted" wire:loading.remove wire:target="file">La planilla debe tener una hoja llamada "Ajuste".</div>
                     @error('file')
                         <div class="text-danger small mt-1">{{ $message }}</div>
                     @enderror
@@ -98,7 +94,7 @@
                     </div>
                     <div class="col-6 col-md-3 mb-2">
                         <div class="h4 mb-0">{{ $preview['unchanged'] }}</div>
-                        <div class="text-muted small">sin diferencia</div>
+                        <div class="text-muted small">materiales sin diferencia</div>
                     </div>
                     <div class="col-6 col-md-3 mb-2">
                         <div class="h4 mb-0">{{ $preview['moved_since'] }}</div>
@@ -117,9 +113,9 @@
                                 <th class="text-center">Cod.</th>
                                 <th>Material</th>
                                 <th class="text-center">Estado</th>
-                                <th class="text-end text-right">Saldo (planilla)</th>
-                                <th class="text-end text-right">Conteo</th>
-                                <th class="text-end text-right">Ajuste</th>
+                                <th class="text-end text-right">Saldo (hoja Inventario)</th>
+                                <th class="text-end text-right">Conteo (hoja Inventario)</th>
+                                <th class="text-end text-right">Ajuste (hoja Ajuste)</th>
                                 <th class="text-end text-right">Saldo actual</th>
                             </tr>
                         </thead>
@@ -129,8 +125,8 @@
                                     <td class="text-center">{{ $line['code'] }}</td>
                                     <td>{{ $line['name'] }}</td>
                                     <td class="text-center">{{ $line['status'] }}</td>
-                                    <td class="text-end text-right">{{ number_format($line['saldo'], 2) }}</td>
-                                    <td class="text-end text-right">{{ number_format($line['conteo'], 2) }}</td>
+                                    <td class="text-end text-right">{{ $line['saldo'] === null ? '—' : number_format($line['saldo'], 2) }}</td>
+                                    <td class="text-end text-right">{{ $line['conteo'] === null ? '—' : number_format($line['conteo'], 2) }}</td>
                                     <td class="text-end text-right fw-bold font-weight-bold {{ $line['adjustment'] > 0 ? 'text-success' : 'text-danger' }}">
                                         {{ $line['adjustment'] > 0 ? '+' : '' }}{{ number_format($line['adjustment'], 2) }}
                                     </td>
@@ -142,7 +138,7 @@
                 </div>
             </div>
         @elseif (count($preview['errors']) === 0)
-            <div class="alert alert-info">No hay diferencias entre saldo y conteo: no hay nada que ajustar.</div>
+            <div class="alert alert-info">La hoja Ajuste no tiene diferencias: no hay nada que ajustar.</div>
         @endif
 
         <div class="mb-4">
