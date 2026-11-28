@@ -212,4 +212,9 @@ class MaterialSummaryController extends Controller
 
         return view('admin.materials-summary.duplicate-outputs', compact('materialsSummary'));
     }
+
+    public function loadAdjustment()
+    {
+        return view('admin.materials-summary.load-adjustment');
+    }
 }

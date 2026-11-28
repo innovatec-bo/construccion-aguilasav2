@@ -6,19 +6,22 @@ use Illuminate\Support\Facades\DB;
 /**
  * Resumen de materiales y almacen.
  *
- * Grano de cada fila: proyecto + material + tension (tension_id_prm) + estado (status_id_prm).
- * NULL se trata como 4 (= "Indefinido" en ambos catalogos): las listas (tipos 1 y 2) no traen
- * tension y el resto de movimientos si, y sin esa normalizacion quedarian en filas distintas.
+ * Grano de cada fila: proyecto + material + estado (status_id_prm).
+ * La tension (tension_id_prm) se sigue registrando en los movimientos solo como REFERENCIA: no clasifica
+ * el material ni parte las filas; para contabilizar solo cuentan el codigo y el estado.
+ * Estado NULL se trata como 4 (= "Indefinido").
  *
- * Las cantidades son por fila (estado y tension), con UNA excepcion:
- *  - pending_material_in_cre se calcula por proyecto + material (todos los estados y tensiones) y se
- *    repite en cada fila del par: lo retirado de CRE puede llevar un estado o tension distinto al de
+ * Las cantidades son por fila (estado), con UNA excepcion:
+ *  - pending_material_in_cre se calcula por proyecto + material (todos los estados) y se
+ *    repite en cada fila del par: lo retirado de CRE puede llevar un estado distinto al de
  *    la lista inicial, asi que el pendiente no se puede validar por fila.
  *
  * Reglas de negocio:
  *  - Entra al almacen: retirado de CRE (3), depuracion de pendientes (19), ingreso por conciliacion 221 (9)
  *    y devoluciones del constructor (18, en el estado en que se registren).
  *  - Sale del almacen: entregado al constructor (4), prestamo (17) y devuelto a CRE (8).
+ *  - Ajuste de inventario (12): suma su cantidad CON SIGNO (positivo entra, negativo sale). Se carga a un
+ *    proyecto de ajustes, con estado (NVO/MEO/RBE) y sin tension (NULL: la tension es solo referencia).
  *  - "Entregado al constructor" resta solo las devoluciones en estado Nuevo (material no usado);
  *    lo retirado de obra (Viejo / Buen estado) solo entra al almacen.
  *  - Los tipos 14, 15 y 16 (solicitudes) son constancia/referencia: NO afectan el almacen. Lo que resta
@@ -37,7 +40,7 @@ use Illuminate\Support\Facades\DB;
  *  - show-material-pending-in-cre : 1 = solo filas con pendiente en CRE
  *  - fiscal-responsible-id        : id del fiscal responsable
  * Cualquier otro parametro (p. ej. el antiguo 'grouping-criteria') se ignora: el grano es siempre
- * proyecto + material + tension + estado.
+ * proyecto + material + estado.
  */
 class MaterialSummaryPaginationHandler extends BasePaginationHandler
 {
@@ -50,7 +53,9 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 	const TYPE_ADDITIONAL_LIST = 2;
 	const TYPE_PICKED_UP_FROM_CRE = 3;
 	const TYPE_DELIVERED_TO_BUILDER = 4;
-	// 5, 6, 7, 10, 11 y 12 estan eliminados (deleted_mqt = 1) y no tienen documentos: ya no se usan.
+	// 5, 6, 7, 10 y 11 estan eliminados (deleted_mqt = 1) y no tienen documentos: ya no se usan.
+	// 12 (ajuste de inventario): movement_type_mqt = 'adjustment'; la cantidad se guarda con signo.
+	const TYPE_ADJUSTMENT = 12;
 	const TYPE_DELIVERED_TO_CRE = 8;
 	const TYPE_ENTRY_CONCILIATION_221 = 9;
 	// 13 (egreso por conciliacion 222): hoy NO afecta el almacen.
@@ -62,13 +67,12 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 	// Estado "Nuevo" (mat_material_status.id_mst = 1)
 	const STATUS_NEW = 1;
 
-	// Valor "Indefinido" tanto en el catalogo de estados como en el de tensiones (NULL se trata igual)
+	// Valor "Indefinido" del catalogo de estados (NULL se trata igual)
 	const UNDEFINED_ID = 4;
 
 	// Etiquetas solo para mostrar en el Select2.
-	// Catalogos: mat_material_status (id_mst, detail_mst) y mat_material_tensions (id_mte, detail_mte).
+	// Catalogo: mat_material_status (id_mst, detail_mst).
 	const STATUS_LABELS = array(1 => 'Nuevo', 2 => 'Viejo', 3 => 'Retirado en buen estado', 4 => 'Indefinido');
-	const TENSION_LABELS = array(1 => 'Media', 2 => 'Baja', 3 => 'Transformador', 4 => 'Indefinido');
 
 	/**
 	 * Master detail table.
@@ -120,7 +124,9 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 			$this->_sum(array(self::TYPE_RETURNS_GENERIC), 'q_ret_generic'),
 			// devoluciones en estado Nuevo (material no usado): son las unicas que restan de "entregado"
 			$this->_sum(array(self::TYPE_RETURNS_GENERIC), 'q_ret_new', " AND IFNULL(prm.status_id_prm, " . self::UNDEFINED_ID . ") = " . self::STATUS_NEW . " "),
-			$this->_sum(array(self::TYPE_DEBUG_PENDING_CRE), 'q_debug_pending_cre')
+			$this->_sum(array(self::TYPE_DEBUG_PENDING_CRE), 'q_debug_pending_cre'),
+			// ajuste de inventario: cantidad con signo
+			$this->_sum(array(self::TYPE_ADJUSTMENT), 'q_adjustment')
 		);
 		$sumsSql = implode(",\n\t\t\t\t", $sums);
 
@@ -129,7 +135,6 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 				SELECT
 					msu.project_id_msu AS project_id,
 					prm.material_id_prm AS material_id,
-					IFNULL(prm.tension_id_prm, {$undef}) AS tension_id_prm,
 					IFNULL(prm.status_id_prm, {$undef}) AS status_id_prm,
 					{$sumsSql}
 				FROM mat_projects_materials prm
@@ -137,8 +142,7 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 				WHERE prm.deleted_prm != 1
 				  AND msu.deleted_msu != 1
 				  {$movFilter}
-				GROUP BY msu.project_id_msu, prm.material_id_prm,
-						 IFNULL(prm.tension_id_prm, {$undef}), IFNULL(prm.status_id_prm, {$undef})
+				GROUP BY msu.project_id_msu, prm.material_id_prm, IFNULL(prm.status_id_prm, {$undef})
 		";
 
 		// ---------- Fiscales (rol 8) del ultimo log con estado 21, sin duplicados ----------
@@ -174,7 +178,6 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 		(
 				SELECT
 					CONCAT(IFNULL(m.project_id,0),'-',mat.code_mat,'-',
-						IF(m.tension_id_prm = {$undef},'indefinido',m.tension_id_prm),'-',
 						IF(m.status_id_prm = {$undef},'indefinido',m.status_id_prm)) AS project_material,
 					m.project_id,
 					pro.code_pro AS project_code,
@@ -183,14 +186,14 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 					m.material_id,
 					mat.code_mat AS material_code,
 					mat.description_mat AS material_description,
-					m.tension_id_prm,
 					m.status_id_prm,
 
 					m.q_assigned AS quantity_assigned_materials,
 					m.q_additional AS quantity_additional_materials,
 					m.q_picked_up_cre AS quantity_picked_up_from_cre,
 					m.q_debug_pending_cre AS quantity_debug_pending_in_cre,
-					-- pendiente por proyecto + material (suma de todos los estados y tensiones)
+					m.q_adjustment AS quantity_adjustment,
+					-- pendiente por proyecto + material (suma de todos los estados)
 					SUM(m.q_assigned - m.q_picked_up_cre - m.q_debug_pending_cre)
 						OVER (PARTITION BY m.project_id, m.material_id) AS pending_material_in_cre,
 					-- entregado al constructor, neto solo de lo devuelto como Nuevo (tipo 18, estado 1)
@@ -203,7 +206,7 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 					-- compatibilidad con pantallas que todavia la leen.
 					0 AS request_materials_quantity,
 
-					(m.q_picked_up_cre + m.q_debug_pending_cre + m.q_conciliation_221 + m.q_ret_generic)
+					(m.q_picked_up_cre + m.q_debug_pending_cre + m.q_conciliation_221 + m.q_ret_generic + m.q_adjustment)
 					- (m.q_delivered_builder + m.q_delivered_builder_loan + m.q_delivered_cre) AS quantity_in_warehouse,
 
 					f.fiscal_responsible_id,
@@ -283,9 +286,8 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 				"id" => $row->project_material,
 				"text" => "($row->material_code) " . $row->material_description
 					. " [" . (self::STATUS_LABELS[(int)$row->status_id_prm] ?? $row->status_id_prm)
-					. " · " . (self::TENSION_LABELS[(int)$row->tension_id_prm] ?? $row->tension_id_prm) . "]",
+					. "]",
 				"status_id_prm" => $row->status_id_prm,
-				"tension_id_prm" => $row->tension_id_prm,
 				"material_id" => $row->material_id,
 				"material_code" => $row->material_code,
 				"project_code" => $row->project_code,

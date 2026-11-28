@@ -90,8 +90,10 @@
                                         <p class="mb-0 text-info small">{{ $project->entry_date_pro->diffForHumans() }}</p>
                                     </td>
                                     <td class="stacked-info px-2">
-                                        {{$project->currentStatusLog->manual_entry_date_psl->format('d/m/Y')}}
-                                        <p class="mb-0 text-info small">{{ $project->currentStatusLog->manual_entry_date_psl->diffForHumans() }}</p>
+                                        @if ($project->currentStatusLog)
+                                            {{$project->currentStatusLog->manual_entry_date_psl->format('d/m/Y')}}
+                                            <p class="mb-0 text-info small">{{ $project->currentStatusLog->manual_entry_date_psl->diffForHumans() }}</p>
+                                        @endif
                                     </td>
                                     <td class="px-2">
                                         {{$project->system->name}}

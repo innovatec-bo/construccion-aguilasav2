@@ -39,5 +39,11 @@ Route::group(['prefix' => 'v1', 'as' => 'api.', 'namespace' => 'App\Http\Control
     
     Route::post('users/sync-roles', 'RoleSyncApiController@syncUserRoles')->name('users.sync-roles');
 
-    
+    //Warehouse stock
+    Route::get('warehouse/stock', 'WarehouseStockApiController@index');
+    Route::post('warehouse/stock/check', 'WarehouseStockApiController@check');
+
+    //Material summary
+    Route::get('material-summary', 'MaterialSummaryApiController@index');
+    Route::get('material-summary/select2', 'MaterialSummaryApiController@select2');
 });

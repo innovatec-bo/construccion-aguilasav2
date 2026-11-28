@@ -141,6 +141,12 @@ class DashboardMenu extends Component
                         'can'         => ['admin.external-balance.index'],
                         'icon'        => '',
                     ],
+                    [
+                        'text'        => 'Cargar ajuste de materiales',
+                        'route'       => 'admin.materials-summary.load-adjustment',
+                        'can'         => ['admin.materials-summary.load-adjustment'],
+                        'icon'        => '',
+                    ],
                     
                 ],  
             ],

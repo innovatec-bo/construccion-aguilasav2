@@ -17,6 +17,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * Kardex de materiales: cada movimiento de entrada o salida de almacen con el saldo acumulado.
  *
  * - El saldo es el stock del almacen (todos los proyectos juntos) por material y estado; la tension no se toma en cuenta.
+ * - Ajuste de inventario (tipo 12): su cantidad va CON SIGNO; positivo se muestra como Entrada y negativo como Salida.
  * - Orden: codigo de material (numerico), estado, fecha, entradas antes que salidas el mismo dia, ID del movimiento.
  * - El saldo se calcula sobre TODO el historial; los filtros (proyecto, fechas) solo recortan las filas que se muestran,
  *   asi el saldo de cada fila sigue siendo el real del almacen en ese momento.
@@ -30,6 +31,8 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 	const IN_TYPES = [3, 9, 18, 19];
 	/** Tipos que restan: 4 entrega al constructor, 8 entrega a CRE, 17 entrega al constructor (prestamo) */
 	const OUT_TYPES = [4, 8, 17];
+	/** Ajuste de inventario: la cantidad de sus lineas se guarda con signo (suma o resta segun el signo) */
+	const ADJUSTMENT_TYPE = 12;
 
 	private ?int $projectId;
 	private ?int $materialId;
@@ -59,7 +62,11 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 	public function sql(): array
 	{
 		$in = implode(',', array_map('intval', self::IN_TYPES));
-		$all = implode(',', array_map('intval', array_merge(self::IN_TYPES, self::OUT_TYPES)));
+		$adj = (int)self::ADJUSTMENT_TYPE;
+		$all = implode(',', array_map('intval', array_merge(self::IN_TYPES, self::OUT_TYPES, [$adj])));
+		// entrada = tipos de entrada, o ajuste con cantidad positiva; cantidad con signo: ajuste tal cual, entradas +, salidas -
+		$isIn = "(msu.summary_type_id_msu IN ($in) OR (msu.summary_type_id_msu = $adj AND prm.quantity_prm >= 0))";
+		$qty = "CASE WHEN msu.summary_type_id_msu IN ($in) OR msu.summary_type_id_msu = $adj THEN prm.quantity_prm ELSE -prm.quantity_prm END";
 
 		$innerBindings = [];
 		$innerWhere = '';
@@ -82,11 +89,11 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 				(SELECT pro.code_pro FROM wfl_projects pro WHERE pro.id_pro = msu.project_id_msu LIMIT 1) AS code_pro,
 				msu.id_msu, prm.id_prm,
 				(SELECT mqt.name_mqt FROM mat_materials_summary_types mqt WHERE mqt.id_mqt = msu.summary_type_id_msu LIMIT 1) AS name_mqt,
-				CASE WHEN msu.summary_type_id_msu IN ($in) THEN 1 ELSE 0 END AS is_in,
-				CASE WHEN msu.summary_type_id_msu IN ($in) THEN prm.quantity_prm ELSE -prm.quantity_prm END AS signed_qty,
-				SUM(CASE WHEN msu.summary_type_id_msu IN ($in) THEN prm.quantity_prm ELSE -prm.quantity_prm END) OVER (
+				CASE WHEN $isIn THEN 1 ELSE 0 END AS is_in,
+				$qty AS signed_qty,
+				SUM($qty) OVER (
 					PARTITION BY prm.material_id_prm, COALESCE(prm.status_id_prm, 4)
-					ORDER BY DATE(msu.entry_date_msu), CASE WHEN msu.summary_type_id_msu IN ($in) THEN 0 ELSE 1 END, msu.id_msu, prm.id_prm
+					ORDER BY DATE(msu.entry_date_msu), CASE WHEN $isIn THEN 0 ELSE 1 END, msu.id_msu, prm.id_prm
 					ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
 				) AS saldo
 			FROM mat_materials_summary msu
