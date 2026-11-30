@@ -42,6 +42,14 @@
                         <div class="text-danger small mt-1">{{ $message }}</div>
                     @enderror
                 </div>
+                <div class="col-12 mb-3">
+                    <label class="form-label" for="adjustment-detail">Detalle <span class="text-muted">(opcional)</span></label>
+                    <textarea id="adjustment-detail" class="form-control" rows="3" maxlength="2000" wire:model="detail"></textarea>
+                    <div class="small text-muted">Se guarda al inicio del detalle del movimiento de ajuste.</div>
+                    @error('detail')
+                        <div class="text-danger small mt-1">{{ $message }}</div>
+                    @enderror
+                </div>
             </div>
         </div>
     </div>
@@ -114,9 +122,9 @@
                                 <th>Material</th>
                                 <th class="text-center">Estado</th>
                                 <th class="text-end text-right">Saldo (hoja Inventario)</th>
-                                <th class="text-end text-right">Conteo (hoja Inventario)</th>
                                 <th class="text-end text-right">Ajuste (hoja Ajuste)</th>
-                                <th class="text-end text-right">Saldo actual</th>
+                                <th class="text-end text-right" title="Saldo (hoja Inventario) + Ajuste. Es el saldo al momento de la toma, no el de hoy.">Saldo resultante</th>
+                                {{-- <th class="text-end text-right">Saldo actual</th> --}}
                             </tr>
                         </thead>
                         <tbody>
@@ -126,11 +134,13 @@
                                     <td>{{ $line['name'] }}</td>
                                     <td class="text-center">{{ $line['status'] }}</td>
                                     <td class="text-end text-right">{{ $line['saldo'] === null ? '—' : number_format($line['saldo'], 2) }}</td>
-                                    <td class="text-end text-right">{{ $line['conteo'] === null ? '—' : number_format($line['conteo'], 2) }}</td>
                                     <td class="text-end text-right fw-bold font-weight-bold {{ $line['adjustment'] > 0 ? 'text-success' : 'text-danger' }}">
                                         {{ $line['adjustment'] > 0 ? '+' : '' }}{{ number_format($line['adjustment'], 2) }}
                                     </td>
-                                    <td class="text-end text-right">{{ number_format($line['system_now'], 2) }}</td>
+                                    <td class="text-end text-right">
+                                        {{ $line['saldo'] === null ? '—' : number_format(round($line['saldo'] + $line['adjustment'], 2), 2) }}
+                                    </td>
+                                    {{-- <td class="text-end text-right">{{ number_format($line['system_now'], 2) }}</td> --}}
                                 </tr>
                             @endforeach
                         </tbody>

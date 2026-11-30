@@ -91,10 +91,11 @@ class PhysicalCountImporter
 	 * Crea el movimiento de ajuste (una cabecera tipo 12 con una linea por material y estado, cantidad con signo).
 	 *
 	 * @param string $entryDate Y-m-d: fecha de la toma
+	 * @param string|null $userDetail texto libre del usuario: va al inicio de detail_msu (la marca sha1 y las observaciones siguen despues)
 	 * @return int id del movimiento creado (mat_materials_summary.id_msu)
 	 * @throws \RuntimeException con un mensaje apto para mostrar al usuario
 	 */
-	public function commit(string $path, string $entryDate, int $userId, ?string $originalName = null) : int
+	public function commit(string $path, string $entryDate, int $userId, ?string $originalName = null, ?string $userDetail = null) : int
 	{
 		$preview = $this->preview($path);
 		if (count($preview['errors']) > 0)
@@ -110,7 +111,7 @@ class PhysicalCountImporter
 
 		$date = Carbon::parse($entryDate)->endOfDay()->format('Y-m-d H:i:s');
 		$hash = $preview['file_hash'];
-		$detail = self::buildDetail($entryDate, $originalName, $hash, $preview['observations']);
+		$detail = self::buildDetail($entryDate, $originalName, $hash, $preview['observations'], $userDetail);
 
 		return DB::transaction(function () use ($preview, $projectId, $date, $detail, $userId, $hash) {
 			$summaries = DB::table('mat_materials_summary')
@@ -511,9 +512,17 @@ class PhysicalCountImporter
 
 	// ------------------------------------------------------------------------------------------------
 
-	private static function buildDetail(string $entryDate, ?string $originalName, string $hash, array $observations) : string
+	/**
+	 * detail_msu: el detalle del usuario (si lo hay), luego la linea de la toma con la marca [sha1:...] (evita cargar
+	 * dos veces el mismo archivo: findLoaded() la busca ahi) y las observaciones de la planilla.
+	 */
+	private static function buildDetail(string $entryDate, ?string $originalName, string $hash, array $observations, ?string $userDetail = null) : string
 	{
-		$text = 'Toma de inventario del ' . Carbon::parse($entryDate)->format('d/m/Y');
+		$text = '';
+		$userDetail = trim(str_replace("\r\n", "\n", (string)$userDetail));
+		if ($userDetail !== '')
+			$text .= $userDetail . "\n";
+		$text .= 'Toma de inventario del ' . Carbon::parse($entryDate)->format('d/m/Y');
 		if ($originalName)
 			$text .= ' - ' . $originalName;
 		$text .= " [sha1:{$hash}]";

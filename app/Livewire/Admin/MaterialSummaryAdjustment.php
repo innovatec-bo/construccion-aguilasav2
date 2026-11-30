@@ -32,6 +32,9 @@ class MaterialSummaryAdjustment extends Component
     /** Fecha de la toma (Y-m-d): es la fecha del movimiento de ajuste */
     public string $entryDate = '';
 
+    /** Detalle opcional: se guarda al inicio de detail_msu del movimiento de ajuste */
+    public string $detail = '';
+
     /** Resultado de PhysicalCountImporter::preview() */
     #[Locked]
     public ?array $preview = null;
@@ -52,6 +55,7 @@ class MaterialSummaryAdjustment extends Component
         return [
             'file'      => 'required|file|mimes:xlsx,xls|max:10240',
             'entryDate' => 'required|date|before_or_equal:today',
+            'detail'    => 'nullable|string|max:2000',
         ];
     }
 
@@ -66,6 +70,8 @@ class MaterialSummaryAdjustment extends Component
             'entryDate.required'        => 'Indica la fecha de la toma.',
             'entryDate.date'            => 'La fecha de la toma no es valida.',
             'entryDate.before_or_equal' => 'La fecha de la toma no puede ser futura.',
+            'detail.string'             => 'El detalle no es valido.',
+            'detail.max'                => 'El detalle no puede superar los 2000 caracteres.',
         ];
     }
 
@@ -113,7 +119,8 @@ class MaterialSummaryAdjustment extends Component
                 $this->file->getRealPath(),
                 $this->entryDate,
                 (int)Auth::id(),
-                $this->file->getClientOriginalName()
+                $this->file->getClientOriginalName(),
+                $this->detail
             );
         }
         catch (\RuntimeException $e)
@@ -132,6 +139,7 @@ class MaterialSummaryAdjustment extends Component
         $this->createdSummaryId = $summaryId;
         $this->createdLines = count($this->preview['lines']);
         $this->cancel();
+        $this->reset('detail');
     }
 
     /** Descarta el archivo y la vista previa */
