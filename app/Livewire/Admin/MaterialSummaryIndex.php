@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Admin;
 
-use App\Exports\MaterialMovementTrackingExport;
 use App\Models\MaterialSummary;
 use App\Models\SummaryType;
 use Carbon\Carbon;
@@ -126,13 +125,5 @@ Class MaterialSummaryIndex extends Component
     {
         $fileName = now()->format('Y-m-d H.i.s') . ' - Toma De Inventario.xlsx';
         return Excel::download(new MaterialPhysicalInventoryExport, $fileName);
-    }
-
-    public function downloadMaterialMovementTrackingExport()
-    {
-        ini_set('memory_limit', '1024M');
-        set_time_limit(300);
-        $fileName = now()->format('Y-m-d H.i.s') . ' - Kardex.xlsx';
-        return Excel::download(new MaterialMovementTrackingExport, $fileName);
     }
 }

@@ -21,7 +21,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * - Orden: codigo de material (numerico), estado, fecha, entradas antes que salidas el mismo dia, ID del movimiento.
  * - El saldo se calcula sobre TODO el historial; los filtros (proyecto, fechas) solo recortan las filas que se muestran,
  *   asi el saldo de cada fila sigue siendo el real del almacen en ese momento.
- * Mismo formato que MaterialPhysicalInventoryExport.
+ * - Mismo formato que MaterialPhysicalInventoryExport.
  *
  * WithStrictNullComparison: sin esto, Laravel Excel trata el 0 como "vacio" (0 == null) y deja la celda en blanco.
  */
@@ -35,7 +35,7 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 	const ADJUSTMENT_TYPE = 12;
 
 	private ?int $projectId;
-	private ?int $materialId;
+	private ?string $materialCodes;
 	private ?string $dateFrom;
 	private ?string $dateTo;
 
@@ -45,12 +45,14 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 	private array $groupStartRows = [];
 
 	/**
-	 * Todos los filtros son opcionales. Fechas en Y-m-d. Sin filtros: todos los proyectos y materiales.
+	 * Todos los filtros son opcionales. Fechas en Y-m-d.
+	 * $materialCodes: lista de códigos de material separados por comas (ej. "1001, 1002, 1005").
+	 * Sin filtros: todos los proyectos y materiales.
 	 */
-	public function __construct(?int $projectId = null, ?int $materialId = null, ?string $dateFrom = null, ?string $dateTo = null)
+	public function __construct(?int $projectId = null, ?string $materialCodes = null, ?string $dateFrom = null, ?string $dateTo = null)
 	{
 		$this->projectId = $projectId;
-		$this->materialId = $materialId;
+		$this->materialCodes = $materialCodes;
 		$this->dateFrom = $dateFrom;
 		$this->dateTo = $dateTo;
 	}
@@ -70,11 +72,21 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 
 		$innerBindings = [];
 		$innerWhere = '';
-		if ($this->materialId !== null)
+		if ($this->materialCodes !== null && trim($this->materialCodes) !== '')
 		{
-			// el material se puede filtrar adentro: el saldo se calcula por material, no se altera
-			$innerWhere = ' AND prm.material_id_prm = ?';
-			$innerBindings[] = $this->materialId;
+			// Limpiar espacios y descartar elementos vacíos (ej: "1001, 1002, " -> ['1001', '1002'])
+			$codes = array_values(array_filter(
+				array_map('trim', explode(',', $this->materialCodes)),
+				fn($code) => $code !== ''
+			));
+
+			if (!empty($codes))
+			{
+				// El material se puede filtrar adentro por code_mat: el saldo se calcula por material, no se altera
+				$placeholders = implode(',', array_fill(0, count($codes), '?'));
+				$innerWhere = " AND mat.code_mat IN ($placeholders)";
+				$innerBindings = array_merge($innerBindings, $codes);
+			}
 		}
 
 		// Proyecto, tipo, estado y tension salen de subconsultas de una sola fila: si una tabla maestra tuviera ids repetidos

@@ -25,7 +25,7 @@
                         <span class="d-none d-sm-inline-block">Inventario general</span>
                     </span>
                 </a>
-                <a class="btn btn-label-secondary" href="javascript:void(0);" wire:click="downloadMaterialMovementTrackingExport">
+                <a class="btn btn-label-secondary" href="javascript:void(0);" wire:click="$dispatch('showModal', {data: {'alias' : 'admin.material-movement-tracking-export-preference','size':'modal-sm','params' :{}}})">
                     <span>
                         <i class="icon-base ti ti-download me-0 me-sm-1 icon-16px"></i>
                         <span class="d-none d-sm-inline-block">Seguimiento de materiales</span>
