@@ -19,14 +19,14 @@ use Illuminate\Support\Facades\DB;
  * Reglas de negocio:
  *  - Entra al almacen: retirado de CRE (3), depuracion de pendientes (19), ingreso por conciliacion 221 (9)
  *    y devoluciones del constructor (18, en el estado en que se registren).
- *  - Sale del almacen: entregado al constructor (4), prestamo (17) y devuelto a CRE (8).
+ *  - Sale del almacen: entregado al constructor (4), prestamo (17), devuelto a CRE (8) y egreso por
+ *    conciliacion 222 (13).
  *  - Ajuste de inventario (12): suma su cantidad CON SIGNO (positivo entra, negativo sale). Se carga a un
  *    proyecto de ajustes, con estado (NVO/MEO/RBE) y sin tension (NULL: la tension es solo referencia).
  *  - "Entregado al constructor" resta solo las devoluciones en estado Nuevo (material no usado);
  *    lo retirado de obra (Viejo / Buen estado) solo entra al almacen.
  *  - Los tipos 14, 15 y 16 (solicitudes) son constancia/referencia: NO afectan el almacen. Lo que resta
  *    es la lista de entrega (4 / 17) que se crea a partir de la solicitud.
- *  - El tipo 13 (egreso por conciliacion 222) tampoco afecta el almacen por ahora.
  *
  * Una sola pasada sobre mat_projects_materials (agregacion condicional por tipo
  * de movimiento) en lugar de ~26 LEFT JOIN.
@@ -58,7 +58,7 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 	const TYPE_ADJUSTMENT = 12;
 	const TYPE_DELIVERED_TO_CRE = 8;
 	const TYPE_ENTRY_CONCILIATION_221 = 9;
-	// 13 (egreso por conciliacion 222): hoy NO afecta el almacen.
+	const TYPE_EXIT_CONCILIATION_222 = 13;
 	// 14, 15 y 16 (solicitudes): constancia/referencia, NO afectan el almacen.
 	const TYPE_DELIVERED_TO_BUILDER_LOAN = 17;
 	const TYPE_RETURNS_GENERIC = 18;
@@ -120,6 +120,7 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 			$this->_sum(array(self::TYPE_DELIVERED_TO_BUILDER), 'q_delivered_builder'),
 			$this->_sum(array(self::TYPE_DELIVERED_TO_CRE), 'q_delivered_cre', $reservationTypes),
 			$this->_sum(array(self::TYPE_ENTRY_CONCILIATION_221), 'q_conciliation_221'),
+			$this->_sum(array(self::TYPE_EXIT_CONCILIATION_222), 'q_conciliation_222'),
 			$this->_sum(array(self::TYPE_DELIVERED_TO_BUILDER_LOAN), 'q_delivered_builder_loan'),
 			$this->_sum(array(self::TYPE_RETURNS_GENERIC), 'q_ret_generic'),
 			// devoluciones en estado Nuevo (material no usado): son las unicas que restan de "entregado"
@@ -202,12 +203,13 @@ class MaterialSummaryPaginationHandler extends BasePaginationHandler
 					m.q_ret_new AS quantity_new_materials_returned_by_builder,
 					m.q_ret_generic AS quantity_materials_returned_by_builder,
 					m.q_conciliation_221 AS quantity_entry_by_conciliation_221,
+					m.q_conciliation_222 AS quantity_exit_by_conciliation_222,
 					-- DEPRECADA: las solicitudes (tipo 14) no afectan el almacen. Se mantiene en 0 solo por
 					-- compatibilidad con pantallas que todavia la leen.
 					0 AS request_materials_quantity,
 
 					(m.q_picked_up_cre + m.q_debug_pending_cre + m.q_conciliation_221 + m.q_ret_generic + m.q_adjustment)
-					- (m.q_delivered_builder + m.q_delivered_builder_loan + m.q_delivered_cre) AS quantity_in_warehouse,
+					- (m.q_delivered_builder + m.q_delivered_builder_loan + m.q_delivered_cre + m.q_conciliation_222) AS quantity_in_warehouse,
 
 					f.fiscal_responsible_id,
 					f.fiscal_responsible

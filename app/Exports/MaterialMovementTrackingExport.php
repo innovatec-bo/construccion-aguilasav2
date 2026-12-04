@@ -21,7 +21,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * - Orden: codigo de material (numerico), estado, fecha, entradas antes que salidas el mismo dia, ID del movimiento.
  * - El saldo se calcula sobre TODO el historial; los filtros (proyecto, fechas) solo recortan las filas que se muestran,
  *   asi el saldo de cada fila sigue siendo el real del almacen en ese momento.
- * - Mismo formato que MaterialPhysicalInventoryExport.
+ * Mismo formato que MaterialPhysicalInventoryExport.
  *
  * WithStrictNullComparison: sin esto, Laravel Excel trata el 0 como "vacio" (0 == null) y deja la celda en blanco.
  */
@@ -29,13 +29,14 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 {
 	/** Tipos que suman al almacen: 3 CRE, 9 conciliacion 221, 18 devolucion del constructor, 19 depuracion pendiente en CRE */
 	const IN_TYPES = [3, 9, 18, 19];
-	/** Tipos que restan: 4 entrega al constructor, 8 entrega a CRE, 17 entrega al constructor (prestamo) */
-	const OUT_TYPES = [4, 8, 17];
+	/** Tipos que restan: 4 entrega al constructor, 8 entrega a CRE, 13 egreso por conciliacion 222, 17 entrega al constructor (prestamo) */
+	const OUT_TYPES = [4, 8, 13, 17];
 	/** Ajuste de inventario: la cantidad de sus lineas se guarda con signo (suma o resta segun el signo) */
 	const ADJUSTMENT_TYPE = 12;
 
 	private ?int $projectId;
-	private ?string $materialCodes;
+	/** @var string[] codigos de material (code_mat); vacio = todos */
+	private array $materialCodes;
 	private ?string $dateFrom;
 	private ?string $dateTo;
 
@@ -45,16 +46,27 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 	private array $groupStartRows = [];
 
 	/**
-	 * Todos los filtros son opcionales. Fechas en Y-m-d.
-	 * $materialCodes: lista de códigos de material separados por comas (ej. "1001, 1002, 1005").
-	 * Sin filtros: todos los proyectos y materiales.
+	 * Todos los filtros son opcionales. Fechas en Y-m-d. Sin filtros: todos los proyectos y materiales.
+	 * $materialCodes: uno o varios CODIGOS de material (code_mat, no ids) separados por coma, punto y coma, espacio o salto de linea.
 	 */
 	public function __construct(?int $projectId = null, ?string $materialCodes = null, ?string $dateFrom = null, ?string $dateTo = null)
 	{
 		$this->projectId = $projectId;
-		$this->materialCodes = $materialCodes;
+		$this->materialCodes = self::parseMaterialCodes($materialCodes);
 		$this->dateFrom = $dateFrom;
 		$this->dateTo = $dateTo;
+	}
+
+	/**
+	 * Convierte el texto de codigos ("1001, 1002;1003\n1004") en una lista sin vacios ni repetidos.
+	 * @return string[]
+	 */
+	public static function parseMaterialCodes(?string $codes): array
+	{
+		if ($codes === null)
+			return [];
+		$list = preg_split('/[\s,;]+/u', $codes, -1, PREG_SPLIT_NO_EMPTY);
+		return array_values(array_unique($list));
 	}
 
 	/**
@@ -72,21 +84,12 @@ class MaterialMovementTrackingExport implements FromQuery, WithHeadings, WithMap
 
 		$innerBindings = [];
 		$innerWhere = '';
-		if ($this->materialCodes !== null && trim($this->materialCodes) !== '')
+		if (count($this->materialCodes) > 0)
 		{
-			// Limpiar espacios y descartar elementos vacíos (ej: "1001, 1002, " -> ['1001', '1002'])
-			$codes = array_values(array_filter(
-				array_map('trim', explode(',', $this->materialCodes)),
-				fn($code) => $code !== ''
-			));
-
-			if (!empty($codes))
-			{
-				// El material se puede filtrar adentro por code_mat: el saldo se calcula por material, no se altera
-				$placeholders = implode(',', array_fill(0, count($codes), '?'));
-				$innerWhere = " AND mat.code_mat IN ($placeholders)";
-				$innerBindings = array_merge($innerBindings, $codes);
-			}
+			// el material se puede filtrar adentro: el saldo se calcula por material, no se altera
+			$marks = implode(',', array_fill(0, count($this->materialCodes), '?'));
+			$innerWhere = " AND prm.material_id_prm IN (SELECT mf.id_mat FROM mat_materials mf WHERE mf.code_mat IN ($marks))";
+			$innerBindings = $this->materialCodes;
 		}
 
 		// Proyecto, tipo, estado y tension salen de subconsultas de una sola fila: si una tabla maestra tuviera ids repetidos

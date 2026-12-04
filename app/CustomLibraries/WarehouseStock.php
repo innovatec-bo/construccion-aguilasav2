@@ -8,16 +8,16 @@ use Illuminate\Support\Facades\DB;
  *
  * Es la regla "no inventarse materiales": un movimiento que reduce el stock no puede dejarlo negativo.
  *  - Entran: 3 retirado de CRE, 9 conciliacion 221, 18 devolucion del constructor, 19 depuracion pendiente en CRE.
- *  - Salen: 4 entrega al constructor, 17 prestamo, 8 devuelto a CRE.
+ *  - Salen: 4 entrega al constructor, 17 prestamo, 8 devuelto a CRE, 13 egreso por conciliacion 222.
  *  - 12 (ajuste de inventario): cantidad con signo; nunca se valida (es lo que corrige el stock).
- *  - Resto de tipos (listas, solicitudes, 13): no afectan el almacen.
+ *  - Resto de tipos (listas y solicitudes): no afectan el almacen.
  *
  * Estado NULL = 4 (Indefinido), igual que MaterialSummaryPaginationHandler.
  */
 class WarehouseStock
 {
 	const IN_TYPES = [3, 9, 18, 19];
-	const OUT_TYPES = [4, 8, 17];
+	const OUT_TYPES = [4, 8, 13, 17];
 	const ADJUSTMENT_TYPE = 12;
 	const UNDEFINED_STATUS = 4;
 	const EPSILON = 0.005;

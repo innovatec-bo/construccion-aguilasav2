@@ -13,6 +13,19 @@ use PhpOffice\PhpSpreadsheet\Style\Alignment;
 
 class MaterialPhysicalInventoryExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize, WithStyles
 {
+    /**
+     * Saldo de un estado: entradas (3, 19, 9, 18) - salidas (4, 17, 8, 13) + ajuste (12, con signo).
+     * Mismas reglas que MaterialSummaryPaginationHandler y WarehouseStock. El 14 en estado Nuevo es una regla historica.
+     */
+    private function stockExpression(int $statusId): string
+    {
+        return "SUM(CASE WHEN IFNULL(prm.status_id_prm, 4) = $statusId THEN
+                        (CASE WHEN msu.summary_type_id_msu IN (3, 19, 9, 18) THEN prm.quantity_prm ELSE 0 END) -
+                        (CASE WHEN msu.summary_type_id_msu IN (4, 17, 8, 13) OR (msu.summary_type_id_msu = 14 AND msu.status_id_msu = 1) THEN prm.quantity_prm ELSE 0 END) +
+                        (CASE WHEN msu.summary_type_id_msu = 12 THEN prm.quantity_prm ELSE 0 END)
+                    ELSE 0 END)";
+    }
+
     public function collection()
     {
         // Agregación de movimientos de almacén agrupando estrictamente por Material y Estado
@@ -24,26 +37,10 @@ class MaterialPhysicalInventoryExport implements FromCollection, WithHeadings, W
             ->select(
                 'prm.material_id_prm as material_id',
                 // Saldo por estado: Nuevo (1), Viejo (2), Retirado en buen estado (3), Indefinido (4 / NULL)
-                DB::raw("SUM(CASE 
-                    WHEN IFNULL(prm.status_id_prm, 4) = 1 THEN
-                        (CASE WHEN msu.summary_type_id_msu IN (3, 19, 9, 18) THEN prm.quantity_prm ELSE 0 END) -
-                        (CASE WHEN msu.summary_type_id_msu IN (4, 17, 8) OR (msu.summary_type_id_msu = 14 AND msu.status_id_msu = 1) THEN prm.quantity_prm ELSE 0 END)
-                    ELSE 0 END) AS stock_nvo"),
-                DB::raw("SUM(CASE 
-                    WHEN IFNULL(prm.status_id_prm, 4) = 2 THEN
-                        (CASE WHEN msu.summary_type_id_msu IN (3, 19, 9, 18) THEN prm.quantity_prm ELSE 0 END) -
-                        (CASE WHEN msu.summary_type_id_msu IN (4, 17, 8) OR (msu.summary_type_id_msu = 14 AND msu.status_id_msu = 1) THEN prm.quantity_prm ELSE 0 END)
-                    ELSE 0 END) AS stock_meo"),
-                DB::raw("SUM(CASE 
-                    WHEN IFNULL(prm.status_id_prm, 4) = 3 THEN
-                        (CASE WHEN msu.summary_type_id_msu IN (3, 19, 9, 18) THEN prm.quantity_prm ELSE 0 END) -
-                        (CASE WHEN msu.summary_type_id_msu IN (4, 17, 8) OR (msu.summary_type_id_msu = 14 AND msu.status_id_msu = 1) THEN prm.quantity_prm ELSE 0 END)
-                    ELSE 0 END) AS stock_rbe"),
-                DB::raw("SUM(CASE 
-                    WHEN IFNULL(prm.status_id_prm, 4) = 4 THEN
-                        (CASE WHEN msu.summary_type_id_msu IN (3, 19, 9, 18) THEN prm.quantity_prm ELSE 0 END) -
-                        (CASE WHEN msu.summary_type_id_msu IN (4, 17, 8) OR (msu.summary_type_id_msu = 14 AND msu.status_id_msu = 1) THEN prm.quantity_prm ELSE 0 END)
-                    ELSE 0 END) AS stock_indefinido")
+                DB::raw($this->stockExpression(1) . ' AS stock_nvo'),
+                DB::raw($this->stockExpression(2) . ' AS stock_meo'),
+                DB::raw($this->stockExpression(3) . ' AS stock_rbe'),
+                DB::raw($this->stockExpression(4) . ' AS stock_indefinido')
             )
             ->groupBy('prm.material_id_prm');
 
