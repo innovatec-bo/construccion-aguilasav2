@@ -28,12 +28,11 @@
                       </div>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-bordered table-striped table-hover mb-0">
+                    <table class="table table-bordered table-sm table-hover table-striped mb-0">
                         <thead>
                             <tr>
                                 <th style="width: 10px">ID</th>
                                 <th>Nombre completo</th>
-                                <th>Correo</th>
                                 <th>Roles</th>
                                 <th style="width: 130px">Opciones</th>
                             </tr>
@@ -42,15 +41,36 @@
                             @foreach ($users as $user)
                                 <tr>
                                     <td>{{ $user->id_usr }}</td>
-                                    <td>{{ $user->full_name }}</td>
-                                    <td>{{ $user->email_usr }}</td>
+                                    <td>
+                                        <div class="d-flex justify-content-start align-items-center user-name">
+                                            <div class="avatar-wrapper">
+                                                <div class="avatar avatar-sm me-4">
+                                                    <img src="{{$user->getFirstMediaUrl('default')}}" alt="Avatar" class="rounded-circle">
+                                                </div>
+                                            </div>
+                                            <div class="d-flex flex-column">
+                                                <a href="app-user-view-account.html" class="text-heading text-truncate">
+                                                    <span class="fw-medium">{{ $user->fullName }}</span>
+                                                </a>
+                                                <small>{{ $user->email_usr }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
                                     <td>
                                         @foreach ($user->getRoleNames() as $role)
                                             <span class="badge bg-primary">{{$role}}</span>
                                         @endforeach
                                     </td>
                                     <td class="text-center">
-                                        @can('admin.users.edit')
+                                        <div class="dropdown">
+                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-dots-vertical"></i></button>
+                                            <div class="dropdown-menu" style="">
+                                                <a class="dropdown-item waves-effect" wire:loading.class="disabled" target="_blank" href="http://serebo2.test/administracion/materials-summary/629">
+                                                    <i class="ti ti-eye me-1"></i> Ver
+                                                </a>
+                                            </div>
+                                        </div>
+                                        {{-- @can('admin.users.edit')
                                             <a wire:loading.class="disabled" class="btn btn-primary btn-sm" href='{{ route('admin.users.edit', $user) }}'"><i class="fas fa-pen"></i></a>    
                                         @endcan
                                         @can('admin.users.show')
@@ -64,7 +84,7 @@
                                                 <button wire:loading.class="disabled" type="submit" onclick="return confirm('Eliminar?')" class="btn btn-danger btn-sm"><i
                                                         class="fas fa-trash-alt"></i></button>
                                             </form>    
-                                        @endcan
+                                        @endcan --}}
                                     </td>
                                 </tr>
                             @endforeach

@@ -90,7 +90,7 @@ class User extends Authenticatable implements HasMedia
 
     public function getFullNameAttribute() 
     {
-        return ucfirst(strtolower($this->firstname_usr)) . ' ' . ucfirst(strtolower($this->lastname_usr));
+        return ucwords(strtolower($this->firstname_usr)) . ' ' . ucwords(strtolower($this->lastname_usr));
     }
 
     public function statusResponsible()
@@ -107,9 +107,50 @@ class User extends Authenticatable implements HasMedia
     {
         $this
             ->addMediaCollection('default')
-            ->useFallbackUrl(asset('/admin-theme/img/avatars/default-avatar.jpg'))
-            ->useFallbackPath(public_path('/admin-theme/img/avatars/default-avatar.jpg'))
+            ->useFallbackUrl($this->getFallbackAvatarUrl())
             ->singleFile();
+    }
+
+    protected function getFallbackAvatarUrl(): string
+    {
+        // Separamos por espacios limpiando espacios múltiples o al inicio/final
+        $firstNames = preg_split('/\s+/', trim((string) $this->firstname_usr), -1, PREG_SPLIT_NO_EMPTY);
+        $lastNames  = preg_split('/\s+/', trim((string) $this->lastname_usr), -1, PREG_SPLIT_NO_EMPTY);
+
+        $firstName = $firstNames[0] ?? '';
+        $lastName  = $lastNames[0] ?? '';
+
+        if ($firstName !== '' && $lastName !== '') {
+            // Caso 1 y 2: Tiene nombre(s) y apellido(s) -> Primer nombre + Primer apellido (paterno)
+            // Ej: "Gilberto Francisto" + "Molina Barrero" => "Gilberto Molina" (GM)
+            // Ej: "jair" + "cussy" => "jair cussy" (JC)
+            $avatarName = "{$firstName} {$lastName}";
+        } elseif (count($firstNames) >= 2) {
+            // Caso 3: 2 o más nombres y sin apellido -> Primer y segundo nombre
+            // Ej: "Mario Alexis" + "" => "Mario Alexis" (MA)
+            $avatarName = "{$firstNames[0]} {$firstNames[1]}";
+        } elseif ($firstName !== '') {
+            // Caso 4: 1 solo nombre y sin apellido -> ui-avatars toma las 2 primeras letras automáticamente
+            // Ej: "Fiscal" => "FI"
+            $avatarName = $firstName;
+        } elseif ($lastName !== '') {
+            // Caso extra de seguridad: Sin nombre, pero con apellido
+            $avatarName = $lastName;
+        } else {
+            // Fallback total si ambos campos están vacíos
+            $avatarName = 'US';
+        }
+
+        $query = http_build_query([
+            'name'       => $avatarName,
+            'size'       => 128,
+            'background' => 'random', // O el color hex de tu tema sin '#', ej: '7367f0'
+            'color'      => 'ffffff',
+            'bold'       => 'true',
+            'length'     => 2,
+        ]);
+
+        return "https://ui-avatars.com/api/?{$query}";
     }
 
     public function registerMediaConversions(?Media $media = null): void
