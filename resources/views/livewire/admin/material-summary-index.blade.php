@@ -19,18 +19,22 @@
                         </span>    
                     </a>
                 @endcan
-                <a class="btn btn-label-secondary" href="javascript:void(0);" wire:click="downloadMaterialPhysicalInventory">
-                    <span>
-                        <i class="icon-base ti ti-download me-0 me-sm-1 icon-16px"></i>
-                        <span class="d-none d-sm-inline-block">Inventario general</span>
-                    </span>
-                </a>
-                <a class="btn btn-label-secondary" href="javascript:void(0);" wire:click="$dispatch('showModal', {data: {'alias' : 'admin.material-movement-tracking-export-preference','size':'modal-sm','params' :{}}})">
-                    <span>
-                        <i class="icon-base ti ti-download me-0 me-sm-1 icon-16px"></i>
-                        <span class="d-none d-sm-inline-block">Seguimiento de materiales</span>
-                    </span>
-                </a>
+                @if (config('features.enable_general_inventory_report'))
+                    <a class="btn btn-label-secondary" href="javascript:void(0);" wire:click="downloadMaterialPhysicalInventory">
+                        <span>
+                            <i class="icon-base ti ti-download me-0 me-sm-1 icon-16px"></i>
+                            <span class="d-none d-sm-inline-block">Inventario general</span>
+                        </span>
+                    </a>
+                @endif
+                @if (config('features.enable_movement_material_tracking_report'))
+                    <a class="btn btn-label-secondary" href="javascript:void(0);" wire:click="$dispatch('showModal', {data: {'alias' : 'admin.material-movement-tracking-export-preference','size':'modal-sm','params' :{}}})">
+                        <span>
+                            <i class="icon-base ti ti-download me-0 me-sm-1 icon-16px"></i>
+                            <span class="d-none d-sm-inline-block">Seguimiento de materiales</span>
+                        </span>
+                    </a>
+                @endif
             </div>
         </div>
         
