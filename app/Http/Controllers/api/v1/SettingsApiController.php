@@ -19,6 +19,7 @@ class SettingsApiController extends Controller
             'data'     => [
                 'system'            => $this->formatSystemSettings($systemSettings),
                 'status_management' => $this->formatStatusSettings(),
+                'emails'            => $this->formatEmailSettings(),
             ],
         ], 200);
     }
@@ -77,5 +78,67 @@ class SettingsApiController extends Controller
             'enable_manual_approvement_for_conciliations' => (bool) config('features.manual_reconciliation_approval', false),
             'no_pending_materials_in_cre_for_as_built'   => (bool) config('features.deny_as_built_pending_cre', false),
         ];
+    }
+
+    /**
+     * Destinatarios de correo desde config/features.php, ya convertidos en listas limpias.
+     */
+    private function formatEmailSettings(): array
+    {
+        $emails = (array) config('features.emails', []);
+
+        return [
+            'notifications' => array_map(fn (array $n) => [
+                'to' => $this->emailList($n['to']),
+                'cc' => $this->emailList($n['cc']),
+            ], $emails['notifications'] ?? []),
+
+            'cre_groups' => collect($emails['cre_groups'] ?? [])
+                ->map(fn (array $g) => [
+                    'fiscals'     => $this->emailList($g['fiscals']),
+                    'supervisors' => $this->emailList($g['supervisors']),
+                ])
+                ->filter(fn (array $g) => $g['fiscals'] !== [])
+                ->values()->all(),
+
+            'cre_rules' => collect($emails['cre_rules'] ?? [])
+                ->map(fn (array $r) => [
+                    'if_fiscal' => $this->emailList($r['if_fiscal']),
+                    'if_in_cc'  => $this->emailList($r['if_in_cc']),
+                    'statuses'  => $this->csv($r['statuses']),
+                    'cc'        => $this->emailList($r['cc']),
+                ])
+                ->filter(fn (array $r) => $r['cc'] !== [])
+                ->values()->all(),
+
+            'replacements' => collect($emails['replacements'] ?? [])
+                ->map(fn (array $r) => [
+                    'from'  => $this->emailList($r['from'])[0] ?? null,
+                    'email' => $this->emailList($r['email'])[0] ?? null,
+                    'name'  => trim((string) $r['name']) ?: null,
+                ])
+                ->filter(fn (array $r) => $r['from'] && $r['email'])
+                ->values()->all(),
+
+            'cre_budget_viewers' => $this->emailList($emails['cre_budget_viewers'] ?? ''),
+            'system_v2_access'   => $this->emailList($emails['system_v2_access'] ?? ''),
+            'names'              => $emails['names'] ?? [],
+        ];
+    }
+
+    private function csv(?string $value): array
+    {
+        return array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $value)))));
+    }
+
+    /**
+     * Descarta vacíos e inválidos. "fiscal" se conserva: Serebo lo reemplaza por el fiscal del proyecto.
+     */
+    private function emailList(?string $value): array
+    {
+        return array_values(array_filter(
+            $this->csv($value),
+            fn (string $item) => $item === 'fiscal' || filter_var($item, FILTER_VALIDATE_EMAIL)
+        ));
     }
 }
