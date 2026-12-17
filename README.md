@@ -1,64 +1,169 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400"></a></p>
+# OVERVIEW · Version 2
 
-<p align="center">
-<a href="https://travis-ci.org/laravel/framework"><img src="https://travis-ci.org/laravel/framework.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplicación en **Laravel 11** que complementa a **Version 1 (CodeIgniter 3)** en la gestión de proyectos de construcción eléctrica. Provee APIs internas, centraliza la configuración y concentra los módulos que se están modernizando.
 
-## About Laravel
+> Ambas versiones conviven durante la transición y **comparten la base de datos MySQL / MariaDB**.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Contenido
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- [Objetivo](#objetivo)
+- [Arquitectura](#arquitectura)
+- [Stack](#stack)
+- [Módulos](#módulos)
+- [Almacén: reglas de negocio](#almacén-reglas-de-negocio)
+- [Modelo de datos](#modelo-de-datos)
+- [API interna](#api-interna)
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Objetivo
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 1500 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- Migrar de forma gradual funciones del sistema legacy a una base moderna.
+- Ofrecer a Version 1 servicios mediante una API REST.
 
-## Laravel Sponsors
+---
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
+## Arquitectura
 
-### Premium Partners
+```mermaid
+flowchart LR
+    U([Usuarios]) --> V1["Version 1<br/>CodeIgniter 3"]
+    U --> V2["Version 2<br/>Laravel 11"]
+    V1 -->|"REST /api/v1"| V2
+    V1 --> DB[("MySQL / MariaDB<br/>compartida")]
+    V2 --> DB
+```
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[OP.GG](https://op.gg)**
-- **[WebReinvent](https://webreinvent.com/?utm_source=laravel&utm_medium=github&utm_campaign=patreon-sponsors)**
-- **[Lendio](https://lendio.com)**
+Version 1 consume la API mediante cURL (`application/libraries/WorkflowSyncNotifier.php`), usando la variable `SYSTEM_V2_URL` de su propio `.env` seguida de `/api/v1`.
 
-## Contributing
+---
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Stack
 
-## Code of Conduct
+| Componente | Detalle |
+|---|---|
+| **Framework** | Laravel 11 |
+| **PHP** | 8.2 o superior (mínimo de Laravel 11) |
+| **Base de datos** | MySQL / MariaDB, compartida con Version 1 |
+| **Interfaz** | Livewire `^3.4` |
+| **Excel** | `maatwebsite/excel` `^3.1` |
+| **Configuración** | Spatie Laravel Settings y *feature flags* |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+> Version 1 recomienda PHP 8.2 y Version 2 exige 8.2 o superior. En un mismo servidor se necesitan ambas versiones de PHP (por ejemplo, dos *pools* de PHP-FPM).
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Módulos
 
-## License
+### Workflow de proyectos
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Reporte maestro-detalle del flujo de trabajo, migrado desde Version 1.
+
+- Tabla de caché `workflows` para agilizar las consultas.
+- `WorkflowPaginationHandler` para el filtrado y la paginación.
+- Comando Artisan de sincronización.
+- Version 1 notifica y consulta a través de la API.
+
+### Resumen de materiales y almacén *(migración en curso)*
+
+Traslado a Version 2 de la gestión de ingresos y egresos de almacén (interfaz y backend).
+
+- Formularios de movimientos en Livewire (`App\Livewire\Admin\MaterialSummaryCreate` y `MaterialSummary`).
+- Unificación de `MaterialSummaryPaginationHandler`, para que Version 1 consuma la implementación de Version 2 por API.
+
+### Ajuste por toma de inventario *(en desarrollo)*
+
+Carga periódica (mensual) del conteo físico para que el sistema coincida con el almacén.
+
+- Componente `MaterialSummaryAdjustment`.
+- Controlador `App\Http\Controllers\admin\MaterialSummaryController::loadAdjustment`.
+- Vista `admin.materials-summary.load-adjustment`.
+
+**Formato del archivo Excel:**
+
+| Hoja | Obligatoria | Uso |
+|---|---|---|
+| `Ajuste` | Sí | Cantidad con signo por estado (NVO, MEO, RBE). Es lo que se carga. |
+| `Inventario` | No | Muestra saldo y conteo para verificación. |
+
+La vista previa muestra **Saldo, Ajuste y Saldo resultante** (saldo + ajuste). Admite un detalle opcional.
+
+### Almacén Interno *(en desarrollo)*
+
+Inventario propio de la empresa, separado del almacén de proyectos.
+
+- Varios almacenes y transferencias entre ellos.
+- Precios en bolivianos, con costo promedio ponderado global por material y estado.
+- No se permite stock negativo.
+- Precio 0 permitido para donaciones.
+- Carga mediante plantilla Excel mientras no exista la interfaz.
+- Tablas con prefijo `inv_` y namespace `App\Inventory`.
+
+### Reportes y exportaciones
+
+| Exportación | Contenido |
+|---|---|
+| `MaterialMovementTrackingExport` | Kardex con saldo acumulado por material y estado. |
+| `MaterialPhysicalInventoryExport` | Plantilla de inventario general. |
+
+**Columnas del kardex:** Código, Nombre, U.M., Estado, Fecha (dd/mm/aaaa), Proyecto, ID Mov., Movimiento, Tipo, Cantidad (con signo) y Saldo.
+
+- El saldo es global entre proyectos y no distingue tensión.
+- Se ordena por código numérico y conserva el autofiltro.
+- Los filtros no alteran el saldo real.
+- El filtro de material acepta uno o varios códigos.
+
+---
+
+## Almacén: reglas de negocio
+
+### Control de existencias
+
+- El stock se identifica por **código de material y estado**.
+- La **tensión** se registra en los movimientos solo como referencia y no interviene en los saldos.
+- No se debe prestar ni entregar material sin stock en el almacén general.
+
+### Tipos de movimiento
+
+| Tipo | Efecto en stock | Nota |
+|---|---|---|
+| 3 | Ingreso | Recojo de CRE; el estado se define por línea. |
+| 9 | Ingreso | Código 221. |
+| 18 | Ingreso | Devolución de constructor; puede ser material retirado de obra. |
+| 19 | Ingreso | Depurar pendientes en CRE |
+| 4 | Egreso | Entrega. |
+| 8 | Egreso | Material devuelto a CRE |
+| 13 | Egreso | Conciliación 222. |
+| 17 | Egreso | Entrega. |
+| 12 | Ajuste | Para la toma de inventario (`movement_type`: `adjustment`). |
+| 14 | Ninguno | Solicitud a almacén. |
+
+Una solicitud (tipo 14) se considera **cerrada** cuando existe un movimiento cuyo `parent_summary_id_msu` es el id de la solicitud. También puede registrarse una entrega sin solicitud previa en el sistema.
+
+---
+
+## Modelo de datos
+
+| Tabla | Contenido | Campos principales |
+|---|---|---|
+| `mat_materials_summary` | Cabecera del movimiento | `project_id_msu`, `summary_type_id_msu`, `entry_date_msu`, `tension_level_msu`, `parent_summary_id_msu`, `correlative_counter_msu`, `deleted_msu` |
+| `mat_projects_materials` | Detalle de materiales | `materials_summary_id_prm`, `material_id_prm`, `quantity_prm`, `status_id_prm`, `tension_id_prm`, `deleted_prm` |
+| `mat_materials_summary_types` | Catálogo de tipos de movimiento | |
+| `workflows` | Caché del reporte de workflow | |
+| `inv_*` | Almacén Interno | |
+
+> Version 1 y Version 2 escriben en las mismas tablas `mat_*`. Cualquier cambio de esquema o de cálculo debe revisarse en ambas.
+
+Por ahora los ajustes de inventario se registran en el proyecto dedicado `zz.99.9999`, con un ajuste moderado en el sistema, el proyecto `zz.99.9999` no hara falta 
+
+---
+
+## API interna
+
+- Rutas en `routes/api.php`, bajo el prefijo `v1`.
+- Controladores en `App\Http\Controllers\api\v1`, que extienden `BaseApiController`.
+- Respuestas mediante `sendResponse` y `sendError`.
+
+---
