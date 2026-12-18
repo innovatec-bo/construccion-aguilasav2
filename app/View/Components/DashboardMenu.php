@@ -372,7 +372,7 @@ class DashboardMenu extends Component
     {
         foreach ($this->menu as $key => $value) 
         {
-            if ($value['text'] == 'Almacen interno' && !env('USE_INTERNAL_WAREHOUSES', false)) 
+            if ($value['text'] == 'Almacen interno' && !env('FEATURE_USE_INTERNAL_WAREHOUSES', false)) 
             {
                 unset($this->menu[$key]);
             }
