@@ -11,10 +11,10 @@ use DateTime;
  *
  * Topes por tipo (ver el manual tecnico, "Matriz de reglas"):
  *  - 3  Retiro de CRE            : suma por material <= pendiente en CRE (proyecto + material). Estado y tension libres.
- *  - 4  Entrega al constructor   : por fila exacta (material + tension + estado) <= disponible.
- *  - 17 Entrega en prestamo      : por fila exacta <= disponible.
- *  - 8  Devolucion a CRE         : por fila exacta <= disponible.
- *  - 14 Solicitud de materiales  : por fila exacta <= disponible. (No resta del almacen: es constancia.)
+ *  - 4  Entrega al constructor   : por material + estado <= disponible.
+ *  - 17 Entrega en prestamo      : por material + estado <= disponible.
+ *  - 8  Devolucion a CRE         : por material + estado <= disponible.
+ *  - 14 Solicitud de materiales  : por material + estado <= disponible. (No resta del almacen: es constancia.)
  *  - 15 Solicitud de prestamo    : suma por material <= pendiente en CRE.
  *  - 18 Devolucion del constructor: en estado Nuevo, suma por material <= entregado neto (4 + 17 - devuelto Nuevo);
  *                                   en Viejo / Buen estado / Indefinido no hay tope (material retirado de obra).
@@ -61,7 +61,7 @@ final class MovementValidator
 			$errors[] = self::error('entry_date', 'La fecha no es valida.');
 
 		// ---------- Lineas: normalizar y agrupar ----------
-		$perRow = [];      // material|tension|status => ['cents','lines','material']
+		$perRow = [];      // material|status => ['cents','lines','material']
 		$perMaterial = []; // material => ['cents','lines']
 		$newPerMaterial = []; // material (solo estado Nuevo) => ['cents','lines']
 		foreach ($lines as $index => $line)
@@ -122,7 +122,7 @@ final class MovementValidator
 				{
 					$cap = max(0, $stock->available($group['material'], $group['tension'], $group['status']));
 					if ($group['cents'] > $cap)
-						$errors[] = self::error('lines', "Material {$group['label']} (tension {$group['tension']}, estado {$group['status']}): "
+						$errors[] = self::error('lines', "Material {$group['label']} (estado {$group['status']}): "
 							. Quantity::format($group['cents']) . " excede el disponible en almacen (" . Quantity::format($cap) . ").", $group['lines']);
 				}
 				break;
@@ -166,7 +166,7 @@ final class MovementValidator
 		if ((int)$request['project_id'] !== (int)($header['project_id'] ?? 0))
 			return [self::error('request_id', 'La solicitud pertenece a otro proyecto.')];
 
-		// topes por fila exacta, solo para las filas que vienen en la solicitud
+		// topes por material + estado, solo para las filas que vienen en la solicitud
 		$requested = [];
 		foreach ($request['lines'] as $line)
 		{

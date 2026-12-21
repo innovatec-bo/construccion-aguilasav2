@@ -1,103 +1,111 @@
-<div class="row justify-content-center">
-    <div class="col-md-12">
-        <div class="card shadow-lg">
-            <div class="card-header">
-                @can('admin.users.create')
-                    <a href="{{route('admin.users.create')}}" class="btn btn-xs btn-primary">Nuevo</a>    
-                @endcan
-                <div class="card-tools">
-                    <div class="input-group input-group-sm" style="">
-                        <input type="text" name="table_search" class="form-control float-right" wire:model.live.debounce.1500ms="search" placeholder="Buscar..">
-                        @can('admin.users.export')
-                            <button class="btn btn-primary btn-xs" wire:click="export"><i class="far fa-file-excel"></i> Exportar</button>
-                        @endcan
-                        <select wire:model.live="roleSelected" class="select-control select-control-sm">
-                            <option value="">Todos los roles</option>
-                            @foreach($roleList as $role)
-                                <option value="{{ $role->name }}">{{ $role->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+<div class="row position-relative">
+    <div class="overlay d-none" wire:loading.class.remove="d-none" wire:target="previousPage, nextPage, gotoPage, search, roleSelected">
+        <div class="spinner-grow" role="status">
+            <span class="visually-hidden">Cargando...</span>
+        </div>
+    </div>
 
-                </div>
-            </div>
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-6 row-gap-4">
+        <div class="d-flex flex-column justify-content-center">
+            <h4 class="mb-1">Usuarios</h4>
+            <p class="mb-0">Listado de usuarios del sistema</p>
+        </div>
+        @can('admin.users.create')
+            <a href="{{ route('admin.users.create') }}" class="btn btn-sm btn-primary waves-effect">Nuevo usuario</a>
+        @endcan
+    </div>
+
+    <div class="col-md-6 col-lg-4">
+        <div class="form-group">
+            <label for="user-search">Buscar usuario</label>
+            <input id="user-search" type="search" class="form-control form-control-sm" wire:model.live.debounce.500ms="search" placeholder="Nombre o correo">
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="form-group">
+            <label for="user-role">Rol</label>
+            <select id="user-role" class="form-select form-select-sm" wire:model.live="roleSelected">
+                <option value="">Todos los roles</option>
+                @foreach ($roleList as $role)
+                    <option value="{{ $role->name }}">{{ $role->name }}</option>
+                @endforeach
+            </select>
+        </div>
+    </div>
+    <div class="col-md-12 col-lg-4 d-flex align-items-end justify-content-lg-end mb-4">
+        @can('admin.users.export')
+            <button class="btn btn-sm btn-outline-secondary waves-effect" wire:click="export" wire:loading.class="disabled">
+                <i class="ti ti-file-export me-1"></i> Exportar
+            </button>
+        @endcan
+    </div>
+
+    <div class="col-md-12 mt-2">
+        <div class="card shadow-lg">
             <div class="card-body p-0">
-                <div class="overlay d-none" wire:loading.class.remove="d-none" wire:target="previousPage, nextPage, gotoPage, search">
-                    <div class="spinner-grow" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                      </div>
-                </div>
                 <div class="table-responsive">
-                    <table class="table table-bordered table-sm table-hover table-striped mb-0">
+                    <table class="table table-bordered table-striped table-hover table-sm small mb-0">
                         <thead>
                             <tr>
-                                <th style="width: 10px">ID</th>
+                                <th style="width: 80px">ID</th>
                                 <th>Nombre completo</th>
                                 <th>Roles</th>
-                                <th style="width: 130px">Opciones</th>
+                                <th class="text-center" style="width: 100px"><i class="ti ti-dots-vertical"></i></th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($users as $user)
-                                <tr>
+                            @forelse ($users as $user)
+                                <tr wire:key="user-{{ $user->id_usr }}">
                                     <td>{{ $user->id_usr }}</td>
                                     <td>
-                                        <div class="d-flex justify-content-start align-items-center user-name">
-                                            <div class="avatar-wrapper">
-                                                <div class="avatar avatar-sm me-4">
-                                                    <img src="{{$user->getFirstMediaUrl('default')}}" alt="Avatar" class="rounded-circle">
-                                                </div>
+                                        <div class="d-flex align-items-center gap-3 py-1">
+                                            <div class="avatar avatar-sm">
+                                                <img src="{{ $user->getFirstMediaUrl('default') }}" alt="" class="rounded-circle">
                                             </div>
                                             <div class="d-flex flex-column">
-                                                <a href="app-user-view-account.html" class="text-heading text-truncate">
-                                                    <span class="fw-medium">{{ $user->fullName }}</span>
-                                                </a>
+                                                <span class="fw-medium text-heading">{{ $user->fullName }}</span>
                                                 <small>{{ $user->email_usr }}</small>
                                             </div>
                                         </div>
                                     </td>
                                     <td>
-                                        @foreach ($user->getRoleNames() as $role)
-                                            <span class="badge bg-primary">{{$role}}</span>
-                                        @endforeach
+                                        @forelse ($user->getRoleNames() as $role)
+                                            <span class="badge bg-primary me-1">{{ $role }}</span>
+                                        @empty
+                                            <span class="text-muted">Sin roles</span>
+                                        @endforelse
                                     </td>
                                     <td class="text-center">
                                         <div class="dropdown">
-                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-dots-vertical"></i></button>
-                                            <div class="dropdown-menu" style="">
-                                                <a class="dropdown-item waves-effect" wire:loading.class="disabled" target="_blank" href="http://serebo2.test/administracion/materials-summary/629">
-                                                    <i class="ti ti-eye me-1"></i> Ver
-                                                </a>
+                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Opciones de {{ $user->fullName }}">
+                                                <i class="ti ti-dots-vertical"></i>
+                                            </button>
+                                            <div class="dropdown-menu dropdown-menu-end">
+                                                @can('admin.users.edit')
+                                                    <a class="dropdown-item" href="{{ route('admin.users.edit', $user) }}"><i class="ti ti-edit me-1"></i> Editar</a>
+                                                @endcan
+                                                @can('admin.users.show')
+                                                    <a class="dropdown-item" href="{{ route('admin.users.show', $user) }}"><i class="ti ti-eye me-1"></i> Ver</a>
+                                                @endcan
                                             </div>
                                         </div>
-                                        {{-- @can('admin.users.edit')
-                                            <a wire:loading.class="disabled" class="btn btn-primary btn-sm" href='{{ route('admin.users.edit', $user) }}'"><i class="fas fa-pen"></i></a>    
-                                        @endcan
-                                        @can('admin.users.show')
-                                            <a wire:loading.class="disabled" class="btn btn-secondary btn-sm" href='{{ route('admin.users.show', $user) }}'"><i class="fas fa-eye"></i></a>    
-                                        @endcan
-                                        @can('admin.users.destroy')
-                                            <form method="post" action="{{ route('admin.users.destroy', $user) }}"
-                                                class="d-inline">
-                                                @method('delete')
-                                                @csrf
-                                                <button wire:loading.class="disabled" type="submit" onclick="return confirm('Eliminar?')" class="btn btn-danger btn-sm"><i
-                                                        class="fas fa-trash-alt"></i></button>
-                                            </form>    
-                                        @endcan --}}
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="text-center py-5">No se encontraron usuarios.</td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <div class="card-footer clearfix">
-                <div class="table-responsive">
-                    {{ $users->links() }}
-                </div>
-            </div>
+    <div class="col-md-12 mt-4">
+        <div class="table-responsive">
+            {{ $users->links(data: ['scrollTo' => false]) }}
         </div>
     </div>
 </div>

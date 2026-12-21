@@ -104,64 +104,71 @@
             <button type="button" class="btn btn-outline-primary" wire:click="showAll">Mostrar todos</button>
             <button type="button" class="btn btn-outline-secondary" wire:click="clearLines">Limpiar</button>
         </div>
+        <div class="col-md-12">
+            <div class="card shadow-lg">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-sm table-hover table-striped mb-0 small">
+                            <thead>
+                                <tr>
+                                    <th>Material</th>
+                                    <th style="width:150px">Estado</th>
+                                    <th style="width:160px">Tension</th>
+                                    <th class="text-end">Pend. CRE</th>
+                                    <th class="text-end">En almacen</th>
+                                    <th class="text-end">Entregado (neto)</th>
+                                    <th style="width:150px">Cantidad</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($lines as $i => $line)
+                                    @php
+                                        $info = $this->lineInfo($line);
+                                        $hasError = collect($movementErrors)->contains(fn ($e) => in_array($i, $e['lines'] ?? [], true));
+                                    @endphp
+                                    <tr wire:key="{{ $line['uid'] }}" class="{{ $hasError ? 'table-danger' : '' }}">
+                                        <td><strong>{{ $line['code'] }}</strong><br><small>{{ $line['description'] }}</small></td>
+                                        <td>
+                                            <select class="form-select form-select-sm" wire:model.live="lines.{{ $i }}.status">
+                                                <option value="1">Nuevo</option>
+                                                <option value="2">Viejo</option>
+                                                <option value="3">Retirado en buen estado</option>
+                                                <option value="4">Indefinido</option>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <select class="form-select form-select-sm" wire:model.live="lines.{{ $i }}.tension">
+                                                <option value="1">Media</option>
+                                                <option value="2">Baja</option>
+                                                <option value="3">Transformador</option>
+                                                <option value="4">Indefinido</option>
+                                            </select>
+                                        </td>
+                                        <td class="text-end">{{ $info['pending'] }}</td>
+                                        <td class="text-end">{{ $info['available'] }}</td>
+                                        <td class="text-end">{{ $info['delivered'] }}</td>
+                                        <td>
+                                            <div class="input-group input-group-sm">
+                                                <input type="text" inputmode="decimal" class="form-control text-end" wire:model="lines.{{ $i }}.quantity">
+                                                <button type="button" class="btn btn-outline-secondary" title="Usar maximo" wire:click="useMax({{ $i }})">max</button>
+                                            </div>
+                                        </td>
+                                        <td><button type="button" class="btn btn-sm btn-outline-danger" wire:click="removeLine({{ $i }})">&times;</button></td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="8" class="text-center text-muted">Sin materiales. Use el buscador o "Mostrar todos".</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    @error('lines') <div class="text-danger small mb-2">{{ $message }}</div> @enderror
+                </div>
+            </div>
+        </div>
     </div>
 
-    <div class="table-responsive">
-        <table class="table table-sm align-middle">
-            <thead>
-                <tr>
-                    <th>Material</th>
-                    <th style="width:150px">Estado</th>
-                    <th style="width:160px">Tension</th>
-                    <th class="text-end">Pend. CRE</th>
-                    <th class="text-end">En almacen</th>
-                    <th class="text-end">Entregado (neto)</th>
-                    <th style="width:150px">Cantidad</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($lines as $i => $line)
-                    @php
-                        $info = $this->lineInfo($line);
-                        $hasError = collect($movementErrors)->contains(fn ($e) => in_array($i, $e['lines'] ?? [], true));
-                    @endphp
-                    <tr wire:key="{{ $line['uid'] }}" class="{{ $hasError ? 'table-danger' : '' }}">
-                        <td><strong>{{ $line['code'] }}</strong><br><small>{{ $line['description'] }}</small></td>
-                        <td>
-                            <select class="form-select form-select-sm" wire:model.live="lines.{{ $i }}.status">
-                                <option value="1">Nuevo</option>
-                                <option value="2">Viejo</option>
-                                <option value="3">Retirado en buen estado</option>
-                                <option value="4">Indefinido</option>
-                            </select>
-                        </td>
-                        <td>
-                            <select class="form-select form-select-sm" wire:model.live="lines.{{ $i }}.tension">
-                                <option value="1">Media</option>
-                                <option value="2">Baja</option>
-                                <option value="3">Transformador</option>
-                                <option value="4">Indefinido</option>
-                            </select>
-                        </td>
-                        <td class="text-end">{{ $info['pending'] }}</td>
-                        <td class="text-end">{{ $info['available'] }}</td>
-                        <td class="text-end">{{ $info['delivered'] }}</td>
-                        <td>
-                            <div class="input-group input-group-sm">
-                                <input type="text" inputmode="decimal" class="form-control text-end" wire:model="lines.{{ $i }}.quantity">
-                                <button type="button" class="btn btn-outline-secondary" title="Usar maximo" wire:click="useMax({{ $i }})">max</button>
-                            </div>
-                        </td>
-                        <td><button type="button" class="btn btn-sm btn-outline-danger" wire:click="removeLine({{ $i }})">&times;</button></td>
-                    </tr>
-                @empty
-                    <tr><td colspan="8" class="text-center text-muted">Sin materiales. Use el buscador o "Mostrar todos".</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    @error('lines') <div class="text-danger small mb-2">{{ $message }}</div> @enderror
+    
 
     <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" id="allowEmpty" wire:model="allowEmpty">

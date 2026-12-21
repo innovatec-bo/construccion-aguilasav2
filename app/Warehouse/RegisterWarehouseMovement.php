@@ -3,6 +3,7 @@
 namespace App\Warehouse;
 
 use App\CustomLibraries\MaterialSummaryPaginationHandler;
+use App\CustomLibraries\WarehouseStock;
 use App\Models\MaterialSummary;
 use App\Models\ProjectMaterial;
 use App\Models\Workflow;
@@ -46,6 +47,22 @@ final class RegisterWarehouseMovement
 
 			$stock = $this->stockSnapshot($projectId, $typeId, $header['reservation_number'] ?? null);
 			$errors = $this->validator->validate($header, $lines, $stock, $request);
+			$shortages = WarehouseStock::check($typeId, array_map(fn ($line) => [
+				'material_id' => (int)$line['material_id'],
+				'status_id' => $line['status'] ?? null,
+				'quantity' => $line['quantity'] ?? 0,
+			], $lines));
+			foreach ($shortages as $shortage)
+			{
+				$errors[] = [
+					'field' => 'lines',
+					'lines' => [],
+					'message' => 'Stock global insuficiente para el material ' . ($shortage['material_code'] ?? $shortage['material_id'])
+						. ' en estado ' . ($shortage['status_code'] ?? $shortage['status_id'])
+						. ': solicitado ' . Quantity::format(Quantity::fromDb($shortage['requested']))
+						. ', disponible ' . Quantity::format(Quantity::fromDb($shortage['available'])) . '.',
+				];
+			}
 			if (count($errors) > 0)
 				throw new MovementRejectedException($errors);
 

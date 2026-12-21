@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\CustomLibraries\MaterialSummaryPaginationHandler;
 use App\Models\Material;
 use App\Models\MaterialSummary;
 use App\Models\Project;
@@ -42,7 +43,7 @@ class MaterialSummaryCreate extends Component
     public array $movementErrors = [];    // errores de MovementValidator
 
     private const SLIM_COLUMNS = [
-        'material_id', 'material_code', 'material_description', 'tension_id_prm', 'status_id_prm',
+        'material_id', 'material_code', 'material_description', 'status_id_prm',
         'quantity_assigned_materials', 'quantity_picked_up_from_cre', 'pending_material_in_cre',
         'quantity_materials_delivered_to_builder', 'quantity_in_warehouse',
     ];
@@ -132,13 +133,12 @@ class MaterialSummaryCreate extends Component
     public function lineInfo(array $line): array
     {
         $material = (int)$line['material_id'];
-        $tension = (int)$line['tension'];
         $status = (int)$line['status'];
 
         $row = null;
         foreach ($this->stockRows as $candidate)
         {
-            if ((int)$candidate['material_id'] === $material && (int)$candidate['tension_id_prm'] === $tension && (int)$candidate['status_id_prm'] === $status)
+            if ((int)$candidate['material_id'] === $material && (int)$candidate['status_id_prm'] === $status)
             {
                 $row = $candidate;
                 break;
@@ -150,7 +150,7 @@ class MaterialSummaryCreate extends Component
             'picked' => $row['quantity_picked_up_from_cre'] ?? 0,
             'pending' => Quantity::format($this->stock()->pending($material)),
             'delivered' => $row['quantity_materials_delivered_to_builder'] ?? 0,
-            'available' => $row['quantity_in_warehouse'] ?? 0,
+            'available' => Quantity::format($this->stock()->available($material, 0, $status)),
         ];
     }
 
@@ -296,7 +296,8 @@ class MaterialSummaryCreate extends Component
         foreach ($this->stockRows as $row)
         {
             $material = (int)$row['material_id'];
-            $tension = (int)$row['tension_id_prm'];
+            // El stock no separa tensiones; usar "Indefinido" solo como referencia de la linea.
+            $tension = MaterialSummaryPaginationHandler::UNDEFINED_ID;
             $status = (int)$row['status_id_prm'];
 
             switch ($type)
@@ -348,7 +349,7 @@ class MaterialSummaryCreate extends Component
             if ($i === $index)
                 continue;
             $sameMaterial = (int)$other['material_id'] === $material;
-            $sameRow = $sameMaterial && (int)$other['tension'] === $tension && (int)$other['status'] === $status;
+            $sameRow = $sameMaterial && (int)$other['status'] === $status;
             $cents = Quantity::parse($other['quantity']) ?? 0;
 
             switch ($type)
