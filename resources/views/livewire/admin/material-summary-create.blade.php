@@ -1,4 +1,22 @@
 <div>
+    <div class="overlay d-none" wire:loading.class.remove="d-none" wire:target="previousPage, nextPage, gotoPage, projectCode, workAreaSelected, statusSelected, loadedSelected, visibleColumns">
+        <div class="spinner-grow" role="status">
+            <span class="visually-hidden">Loading...</span>
+          </div>
+    </div>
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-6 row-gap-4">
+
+        <div class="d-flex flex-column justify-content-center">
+          <h4 class="mb-1">Registro de movimientos</h4>
+          <p class="mb-0">Registre los movimientos de materiales en el almacén</p>
+        </div>
+        <div class="d-flex align-content-center flex-wrap gap-4">
+            <div class="d-flex gap-4">
+                <button class="btn btn-sm btn-primary waves-effect" wire:click="save" wire:loading.attr="disabled">Guardar</button>
+            </div>
+        </div>
+
+    </div>
     @if (count($movementErrors))
         <div class="alert alert-danger alert-dismissible">
             <strong>No se pudo registrar el movimiento:</strong>
@@ -216,7 +234,6 @@
     @if (count($movementErrors) || $errors->any())
         <p class="text-danger">Revise el detalle de errores en la parte superior del formulario</p>
     @endif
-    <button type="button" class="btn btn-primary" wire:click="save" wire:loading.attr="disabled">Guardar</button>
     <div id="state-tmpl" class="d-none">
         <div class="d-flex justify-content-start align-items-center user-name">
             <div class="d-flex flex-column">

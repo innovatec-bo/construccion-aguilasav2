@@ -2,10 +2,6 @@
 
 @section('title', 'Proyectos')
 
-@section('breadcrumb')
-    {{ Breadcrumbs::render('admin.projects.index') }}
-@stop
-
 @section('content')
     {{-- @livewire('admin.project-index') --}}
     @livewire('admin.project-index2')
