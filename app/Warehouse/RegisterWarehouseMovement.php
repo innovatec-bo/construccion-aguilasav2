@@ -40,6 +40,12 @@ final class RegisterWarehouseMovement
 			$typeId = (int)$header['type_id'];
 			$projectId = (int)$header['project_id'];
 
+			// Serialize concurrent stock-outs that share a material. Acquire these locks
+			// before reading stock so the second transaction validates against the balance
+			// left by the first one.
+			if (WarehouseStock::factor($typeId) < 0)
+				$this->lockWarehouseMaterials($lines);
+
 			// ---------- Validar con datos frescos ----------
 			$request = $requestId ? $this->loadRequest($requestId) : null;
 			if ($requestId && $request === null)
@@ -133,6 +139,25 @@ final class RegisterWarehouseMovement
 		}
 
 		return $summary;
+	}
+
+	/** Locks stable catalog rows in a consistent order to serialize stock-outs by material. */
+	private function lockWarehouseMaterials(array $lines): void
+	{
+		$materialIds = array_values(array_unique(array_filter(array_map(
+			fn ($line) => (int)($line['material_id'] ?? 0),
+			$lines
+		), fn ($id) => $id > 0)));
+		sort($materialIds, SORT_NUMERIC);
+
+		if (count($materialIds) === 0)
+			return;
+
+		DB::table('mat_materials')
+			->whereIn('id_mat', $materialIds)
+			->orderBy('id_mat')
+			->lockForUpdate()
+			->get(['id_mat']);
 	}
 
 	/**

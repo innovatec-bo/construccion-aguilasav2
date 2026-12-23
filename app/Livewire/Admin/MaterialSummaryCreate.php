@@ -18,6 +18,7 @@ use DateTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
@@ -35,7 +36,9 @@ class MaterialSummaryCreate extends Component
     public string $projectLabel = '';
     public string $reservationNumber = '';
     public array $reservationOptions = [];
+    #[Validate(as: 'fiscal')]
     public $fiscalId = null;
+    #[Validate(as: 'constructor')]
     public $builderId = null;
     public array $lines = [];
     public string $materialSearch = '';
@@ -140,8 +143,6 @@ class MaterialSummaryCreate extends Component
             'entryDate' => 'fecha',
             'projectCode' => 'proyecto',
             'reservationNumber' => 'número de reserva',
-            'fiscalId' => 'fiscal',
-            'builderId' => 'constructor',
             'requestId' => 'solicitud',
             'lines.*.material_id' => 'material',
             'lines.*.status' => 'estado',
@@ -287,9 +288,29 @@ class MaterialSummaryCreate extends Component
         $this->resolveProject();
     }
 
+    public function selectProject(?int $projectId): void
+    {
+        $this->resetLinesAndErrors();
+        $this->requestId = '';
+        $this->reservationNumber = '';
+
+        if ($projectId === null)
+        {
+            $this->projectCode = '';
+            $this->resolveProject();
+            $this->dispatch('project-selection-cleared');
+            return;
+        }
+
+        $project = Project::where('deleted_pro', '!=', 1)->find($projectId);
+        $this->projectCode = (string)($project->code_pro ?? '');
+        $this->resolveProject();
+    }
+
     public function updatedReservationNumber()
     {
         // Pending quantities for types 3 and 8 depend on the selected reservation.
+        $this->validateOnly('reservationNumber');
         $this->loadStock();
     }
 
@@ -317,6 +338,7 @@ class MaterialSummaryCreate extends Component
 
         $this->projectId = (int)$project->id_pro;
         $this->projectLabel = $project->code_pro;
+        $this->dispatch('project-selected', projectId: $this->projectId, projectCode: $this->projectLabel);
         $this->reservationOptions = MaterialSummary::where('project_id_msu', $this->projectId)
             ->whereIn('summary_type_id_msu', [1, 2])
             ->where('deleted_msu', '!=', 1)

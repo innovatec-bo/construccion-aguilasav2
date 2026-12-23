@@ -7,6 +7,8 @@ use App\Imports\ManpowerImport;
 use App\Models\LaborDetail;
 use App\Models\NextStatus;
 use App\Models\Project;
+use App\Models\Workflow;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 use Maatwebsite\Excel\Facades\Excel;
@@ -128,5 +130,32 @@ class ProjectController extends Controller
         // dd($project->statusLogResponsibles);
         $nextStatusList = NextStatus::where('parent_status_id', $project->status_pro)->get();
         return view('admin.projects.status-management', compact('project', 'nextStatusList'));
+    }
+
+    public function select2(Request $request)
+    {
+        if (! $request->ajax())
+        {
+            return response('Forbidden.', 403);
+        }
+        $objects = Workflow::when($request->term, function(Builder $query, $term){
+            $query->where('code_pro','like','%'.$term.'%');
+        })
+        ->orderBy('code_pro')
+        ->paginate($request->limit,['*'],'page', $request->page);
+
+        $objectsArray = [];
+        foreach ($objects->items() as $row)
+        {
+            $objectsArray[] = ["id" => $row->id_pro, "text" => $row->code_pro, 'approved_reservation_number' => $row->approved_reservation_number, 'status_name' => $row->status_name_pst];
+        }
+
+        $results = array(
+            "results" => $objectsArray,
+            "pagination" => array(
+                "more" => ($request->page * $request->limit) < $objects->total()
+            )
+        );
+        return response()->json($results);
     }
 }

@@ -33,10 +33,11 @@ Route::group(['prefix' => 'administracion', 'as' => 'admin.', 'namespace' => 'Ap
     Route::resource('roles','RoleController')->names('roles');
 
     //Projects
-    Route::get('proyectos/administracion-de-estados/{project}','ProjectController@statusManagement')->name('projects.status-management');
-    Route::post('proyectos/actualizar-mano-de-obra','ProjectController@updateManpower')->name('projects.update-manpower');
-    Route::get('proyectos/rectificar-mano-de-obra','ProjectController@rectifyManpower')->name('projects.rectify-manpower');
-    Route::resource('proyectos','ProjectController')->names('projects');
+    Route::get('projects/select2','ProjectController@select2')->name('projects.select2');
+    Route::get('projects/administracion-de-estados/{project}','ProjectController@statusManagement')->name('projects.status-management');
+    Route::post('projects/actualizar-mano-de-obra','ProjectController@updateManpower')->name('projects.update-manpower');
+    Route::get('projects/rectificar-mano-de-obra','ProjectController@rectifyManpower')->name('projects.rectify-manpower');
+    Route::resource('projects','ProjectController')->names('projects');
 
     //Materials Summary
     Route::get('materials-summary/movimientos-duplicados', 'MaterialSummaryController@duplicateOutputs')->name('materials-summary.duplicate-outputs');
