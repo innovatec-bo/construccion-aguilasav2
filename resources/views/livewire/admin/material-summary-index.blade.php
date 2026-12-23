@@ -11,7 +11,7 @@
 
         <div class="d-flex d-lg-flex d-xl-flex align-content-center flex-wrap gap-4">
             <div class="d-flex gap-4">
-                @can('admin.contracts.create')
+                @can('admin.materials-summary.create')
                     <a href="{{route('admin.materials-summary.create')}}" class="btn btn-primary waves-effect waves-light">
                         <span>
                             <i class="icon-base ti ti-plus me-0 me-sm-1 icon-16px"></i>
