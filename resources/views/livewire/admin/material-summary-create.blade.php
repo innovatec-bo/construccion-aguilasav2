@@ -1,16 +1,13 @@
 <div>
-    @if (session()->has('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-
     @if (count($movementErrors))
-        <div class="alert alert-danger">
+        <div class="alert alert-danger alert-dismissible">
             <strong>No se pudo registrar el movimiento:</strong>
             <ul class="mb-0">
                 @foreach ($movementErrors as $error)
                     <li>{{ $error['message'] }}</li>
                 @endforeach
             </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
 
@@ -26,12 +23,22 @@
         </div>
 
         <div class="col-md-3">
-            <label class="form-label">Fecha</label>
             <div wire:ignore>
-                <input type="text" id="entryDate" class="form-control" value="{{ $entryDate }}" autocomplete="off">
+                <label for="entryDate" class="form-label">Fecha y hora</label>
+                <input
+                type="text"
+                class="form-control"
+                placeholder="DD-MM-YYYY HH:MM"
+                id="entryDate"
+                readonly="true"
+                value="{{$entryDate}}"
+                />
             </div>
-            @error('entryDate') <div class="text-danger small">{{ $message }}</div> @enderror
+            @error('entryDate')
+                <p class="text-danger small mb-0 lh-1">{{ $message }}</p>
+            @enderror
         </div>
+        
 
         <div class="col-md-3">
             <label class="form-label">Proyecto (codigo)</label>
@@ -116,6 +123,7 @@
                                     <th style="width:160px">Tension</th>
                                     <th class="text-end">Pend. CRE</th>
                                     <th class="text-end">En almacen</th>
+                                    <th class="text-end">Almacen general</th>
                                     <th class="text-end">Entregado (neto)</th>
                                     <th style="width:150px">Cantidad</th>
                                     <th></th>
@@ -145,8 +153,36 @@
                                                 <option value="4">Indefinido</option>
                                             </select>
                                         </td>
-                                        <td class="text-end">{{ $info['pending'] }}</td>
-                                        <td class="text-end">{{ $info['available'] }}</td>
+                                        @php
+                                            $pendingClass = "";
+                                            if ($info['pending'] == 0) {
+                                                $pendingClass = "text-success";
+                                            }
+                                            if ($info['pending'] > 0) {
+                                                $pendingClass = "text-danger";
+                                            }
+                                        @endphp
+                                        <td class="text-end fw-bold {{$pendingClass}}">{{ $info['pending'] }}</td>
+                                        @php
+                                            $availableClass = "";
+                                            if ($info['available'] > 0) {
+                                                $availableClass = "text-success";
+                                            }
+                                            if ($info['available'] <= 0) {
+                                                $availableClass = "text-danger";
+                                            }
+                                        @endphp
+                                        <td class="text-end fw-bold {{$availableClass}}">{{ $info['available'] }}</td>
+                                        @php
+                                            $generalWarehouseClass = "";
+                                            if ($info['general_warehouse'] > 0) {
+                                                $generalWarehouseClass = "text-success";
+                                            }
+                                            if ($info['general_warehouse'] <= 0) {
+                                                $generalWarehouseClass = "text-danger";
+                                            }
+                                        @endphp
+                                        <td class="text-end fw-bold {{$generalWarehouseClass}}">{{ $info['general_warehouse'] }}</td>
                                         <td class="text-end">{{ $info['delivered'] }}</td>
                                         <td>
                                             <div class="input-group input-group-sm">
@@ -157,7 +193,7 @@
                                         <td><button type="button" class="btn btn-sm btn-outline-danger" wire:click="removeLine({{ $i }})">&times;</button></td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="8" class="text-center text-muted">Sin materiales. Use el buscador o "Mostrar todos".</td></tr>
+                                    <tr><td colspan="9" class="text-center text-muted">Sin materiales. Use el buscador o "Mostrar todos".</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -168,23 +204,30 @@
         </div>
     </div>
 
-    
-
-    <div class="form-check mb-3">
+    {{-- <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" id="allowEmpty" wire:model="allowEmpty">
         <label class="form-check-label" for="allowEmpty">Registrar movimiento en cero (sin materiales)</label>
-    </div>
-
+    </div> --}}
+    @if (count($movementErrors))
+        <p class="text-danger">Revise el detalle de errores en la parte superior del formulario</p>
+    @endif
     <button type="button" class="btn btn-primary" wire:click="save" wire:loading.attr="disabled">Guardar</button>
 
     @script
     <script>
-        const input = document.getElementById('entryDate');
-        flatpickr(input, {
-            dateFormat: 'd-m-Y',
-            allowInput: true,
-            onChange: (selected, str) => $wire.set('entryDate', str),
-            onClose: (selected, str) => $wire.set('entryDate', input.value),
+        $(() => {
+            const input = document.querySelector("#entryDate");
+    
+            flatpickr(input, {
+                enableTime: true,
+                dateFormat: "d-m-Y H:i",
+                time_24hr: true,
+                onChange: (selected, str) => $wire.set('entryDate', str),
+            });
+        });
+
+        $wire.on('movement-saved', (event) => {
+            window.open(event.url, '_blank');
         });
     </script>
     @endscript

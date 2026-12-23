@@ -11,9 +11,7 @@ use DateTime;
  *
  * Topes por tipo (ver el manual tecnico, "Matriz de reglas"):
  *  - 3  Retiro de CRE            : suma por material <= pendiente en CRE (proyecto + material). Estado y tension libres.
- *  - 4  Entrega al constructor   : por material + estado <= disponible.
- *  - 17 Entrega en prestamo      : por material + estado <= disponible.
- *  - 8  Devolucion a CRE         : por material + estado <= disponible.
+ *  - 4, 17, 8 Entregas fisicas   : el stock global lo valida WarehouseStock::check.
  *  - 14 Solicitud de materiales  : por material + estado <= disponible. (No resta del almacen: es constancia.)
  *  - 15 Solicitud de prestamo    : suma por material <= pendiente en CRE.
  *  - 18 Devolucion del constructor: en estado Nuevo, suma por material <= entregado neto (4 + 17 - devuelto Nuevo);
@@ -56,8 +54,8 @@ final class MovementValidator
 		if (MovementType::requiresReservation($typeId) && trim((string)($header['reservation_number'] ?? '')) === '')
 			$errors[] = self::error('reservation_number', 'Seleccione un Nro. de reserva.');
 
-		$date = DateTime::createFromFormat('Y-m-d', (string)($header['entry_date'] ?? ''));
-		if (!$date || $date->format('Y-m-d') !== (string)$header['entry_date'])
+		$date = DateTime::createFromFormat('Y-m-d H:i:s', (string)($header['entry_date'] ?? ''));
+		if (!$date || $date->format('Y-m-d H:i:s') !== (string)$header['entry_date'])
 			$errors[] = self::error('entry_date', 'La fecha no es valida.');
 
 		// ---------- Lineas: normalizar y agrupar ----------
@@ -114,10 +112,8 @@ final class MovementValidator
 				}
 				break;
 
-			case MovementType::DELIVERED_TO_BUILDER:
-			case MovementType::DELIVERED_TO_BUILDER_LOAN:
-			case MovementType::DELIVERED_TO_CRE:
 			case MovementType::REQUEST_MATERIALS:
+				// Una solicitud no mueve stock fisico; se limita al saldo del proyecto.
 				foreach ($perRow as $group)
 				{
 					$cap = max(0, $stock->available($group['material'], $group['tension'], $group['status']));

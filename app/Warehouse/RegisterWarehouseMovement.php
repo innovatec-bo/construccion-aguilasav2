@@ -12,12 +12,12 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Registra un movimiento de almacen (cabecera en mat_materials_summary + lineas en mat_projects_materials),
- * escribiendo exactamente lo mismo que Serebo (Warehouse::_index + Model_material_summary::saveMaterials),
+ * escribiendo exactamente lo mismo que la Version 1 (Warehouse::_index + Model_material_summary::saveMaterials),
  * porque ambos sistemas comparten las tablas durante la transicion.
  *
- * Diferencias deliberadas con Serebo:
+ * Diferencias deliberadas con la version 1:
  *  - Valida en servidor (MovementValidator) con el stock leido dentro de la transaccion.
- *  - fiscal_responsible solo se guarda en los tipos que lo piden (Serebo lo guardaba siempre).
+ *  - fiscal_responsible solo se guarda en los tipos que lo piden (La version 1 lo guardaba siempre).
  *  - El numero de reserva solo se guarda en los tipos que lo piden (3 y 8 en esta etapa).
  */
 final class RegisterWarehouseMovement
@@ -28,7 +28,7 @@ final class RegisterWarehouseMovement
 
 	/**
 	 * @param array{type_id:int,project_id:int,builder_id?:?int,fiscal_id?:?int,reservation_number?:?string,entry_date:string,allow_empty?:bool} $header
-	 *        entry_date en formato Y-m-d (la hora se toma del momento de guardar, como en Serebo).
+	 *        entry_date en formato Y-m-d (la hora se toma del momento de guardar, como en la version 1).
 	 * @param array<int,array{material_id:int,tension:int,status:int,quantity:mixed,detail?:?string,material_code?:string}> $lines
 	 * @param int|null $requestId solicitud que respalda la entrega (parent_summary_id)
 	 *
@@ -54,9 +54,18 @@ final class RegisterWarehouseMovement
 			], $lines));
 			foreach ($shortages as $shortage)
 			{
+				$affectedLines = [];
+				foreach ($lines as $index => $line)
+				{
+					if ((int)$line['material_id'] === (int)$shortage['material_id']
+						&& (int)($line['status'] ?? WarehouseStock::UNDEFINED_STATUS) === (int)$shortage['status_id']
+						&& (Quantity::parse($line['quantity'] ?? 0) ?? 0) > 0)
+						$affectedLines[] = $index;
+				}
+
 				$errors[] = [
 					'field' => 'lines',
-					'lines' => [],
+					'lines' => $affectedLines,
 					'message' => 'Stock global insuficiente para el material ' . ($shortage['material_code'] ?? $shortage['material_id'])
 						. ' en estado ' . ($shortage['status_code'] ?? $shortage['status_id'])
 						. ': solicitado ' . Quantity::format(Quantity::fromDb($shortage['requested']))
@@ -71,7 +80,7 @@ final class RegisterWarehouseMovement
 			$correlative = MaterialSummary::where('project_id_msu', $projectId)
 				->where('summary_type_id_msu', $typeId)
 				->where('deleted_msu', '!=', 1)
-				->count() + 1; // igual que Serebo: getSummariesByProjectAndType + 1
+				->count() + 1; // igual que la version 1: getSummariesByProjectAndType + 1
 
 			$summary = MaterialSummary::forceCreate([
 				'tension_level_msu' => 'TODOS',
@@ -79,7 +88,8 @@ final class RegisterWarehouseMovement
 				'applicant_project_id_msu' => $projectId,
 				'graph_number_msu' => '',
 				'destiny_msu' => '',
-				'entry_date_msu' => $header['entry_date'] . ' ' . date('H:i:s'),
+				// 'entry_date_msu' => $header['entry_date'] . ' ' . date('H:i:s'),
+				'entry_date_msu' => $header['entry_date'],
 				'detail_msu' => '',
 				'builder_responsible_msu' => $withBuilderAndFiscal ? $header['builder_id'] : null,
 				'summary_type_id_msu' => $typeId,
@@ -91,7 +101,7 @@ final class RegisterWarehouseMovement
 				'createdby_msu' => $userId,
 			]);
 
-			// ---------- Lineas (las lineas en cero no se guardan, como en Serebo) ----------
+			// ---------- Lineas (las lineas en cero no se guardan, como en la version 1) ----------
 			foreach ($lines as $line)
 			{
 				$cents = Quantity::parse($line['quantity'] ?? 0);
@@ -112,7 +122,7 @@ final class RegisterWarehouseMovement
 			return $summary;
 		});
 
-		// Despues del commit, igual que WorkflowSyncNotifier en Serebo: un fallo se registra pero no revierte el movimiento.
+		// Despues del commit, igual que WorkflowSyncNotifier en la version 1: un fallo se registra pero no revierte el movimiento.
 		try
 		{
 			Workflow::refreshProject((int)$header['project_id']);
@@ -156,7 +166,7 @@ final class RegisterWarehouseMovement
 
 	/**
 	 * Stock del proyecto (una fila por material + tension + estado). Para los tipos que piden reserva,
-	 * el pendiente se calcula solo con esa reserva, igual que la pantalla de Serebo.
+	 * el pendiente se calcula solo con esa reserva, igual que la pantalla de la version 1.
 	 */
 	public function stockSnapshot(int $projectId, int $typeId, ?string $reservationNumber = null): StockSnapshot
 	{

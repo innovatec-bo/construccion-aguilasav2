@@ -27,12 +27,13 @@
     },
     "dependencies": {
         "@coreui/coreui": "^4.2.6",
+        "@fortawesome/fontawesome-free": "^6.2.1",
         "@selectize/selectize": "^0.15.2",
         "bootstrap-icons": "^1.11.3",
         "dropzone": "^6.0.0-beta.2",
-        "@fortawesome/fontawesome-free": "^6.2.1",
         "jscharting": "^3.4.0",
         "moment": "^2.29.4",
+        "notyf": "^3.10.0",
         "popper": "^1.0.1",
         "toastr": "^2.1.4"
     }

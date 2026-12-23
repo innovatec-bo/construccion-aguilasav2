@@ -44,6 +44,7 @@ Route::group(['prefix' => 'administracion', 'as' => 'admin.', 'namespace' => 'Ap
     Route::get('materials-summary/movimientos-agrupados','MaterialSummaryController@groupedMovements')->name('materials-summary.grouped-movements');
     Route::get('materials-summary/cargar-lista-inicial','MaterialSummaryController@loadInitialList')->name('materials-summary.load-initial-list');
     Route::get('materials-summary/load-adjustment', 'MaterialSummaryController@loadAdjustment')->name('materials-summary.load-adjustment');
+    Route::get('materials-summary/{materialsSummary}/comprobante', 'MaterialSummaryController@movementPdf')->name('materials-summary.movement-pdf');
     Route::resource('materials-summary','MaterialSummaryController')->only(['index', 'create', 'show', 'edit'])->names('materials-summary');
 
     //Internal Warehouses

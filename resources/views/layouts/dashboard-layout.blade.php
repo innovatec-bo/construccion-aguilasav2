@@ -3,6 +3,7 @@
   lang="{{ str_replace('_', '-', app()->getLocale()) }}"
   class="dark-style layout-navbar-fixed layout-menu-fixed"
   dir="ltr"
+  data-bs-theme="dark"
   data-theme="theme-default"
   data-assets-path="{{asset('admin-theme')}}/"
   data-template="vertical-menu-template-no-customizer"
@@ -91,5 +92,6 @@
     @livewireScripts
     @stack('scripts')
     @yield('js')
+    <x-notyf-notifications />
   </body>
 </html>

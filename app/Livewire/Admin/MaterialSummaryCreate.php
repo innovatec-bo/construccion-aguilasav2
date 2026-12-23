@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\CustomLibraries\MaterialSummaryPaginationHandler;
+use App\CustomLibraries\WarehouseStock;
 use App\Models\Material;
 use App\Models\MaterialSummary;
 use App\Models\Project;
@@ -15,17 +16,17 @@ use App\Warehouse\RegisterWarehouseMovement;
 use App\Warehouse\StockSnapshot;
 use DateTime;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 /**
- * Formulario de movimientos de almacen y solicitudes (reemplaza Warehouse::registerMovement /
- * requestMaterials de Serebo). Las reglas viven en App\Warehouse (MovementValidator) y el guardado en
- * RegisterWarehouseMovement; este componente solo arma el formulario y muestra los errores.
+ * Warehouse movement and request form. MovementValidator enforces business rules,
+ * while RegisterWarehouseMovement persists the movement.
  */
 class MaterialSummaryCreate extends Component
 {
-    public array $movementTypes = [];     // id => nombre
+    public array $movementTypes = [];     // ID => name
     public $movementTypeSelected;
     public string $requestId = '';
     public string $entryDate = '';        // d-m-Y (flatpickr)
@@ -39,8 +40,9 @@ class MaterialSummaryCreate extends Component
     public array $lines = [];
     public string $materialSearch = '';
     public bool $allowEmpty = false;
-    public array $stockRows = [];         // solo para mostrar; al guardar se vuelve a leer de la base
-    public array $movementErrors = [];    // errores de MovementValidator
+    public array $stockRows = [];         // Display only; stock is reloaded before saving.
+    public array $movementErrors = [];    // Errors returned by MovementValidator.
+    private bool $loadingRequest = false;
 
     private const SLIM_COLUMNS = [
         'material_id', 'material_code', 'material_description', 'status_id_prm',
@@ -56,7 +58,7 @@ class MaterialSummaryCreate extends Component
             ->pluck('name_mqt', 'id_mqt')
             ->all();
         $this->movementTypeSelected = MovementType::PICKED_UP_FROM_CRE;
-        $this->entryDate = date('d-m-Y');
+        $this->entryDate = date('d-m-Y H:i');
     }
 
     public function render()
@@ -64,7 +66,106 @@ class MaterialSummaryCreate extends Component
         return view('livewire.admin.material-summary-create');
     }
 
-    // ------------------------------------------------------------------ catalogos
+    public function rules(): array
+    {
+        $typeId = (int) $this->movementTypeSelected;
+        $allowedStatusIds = ProjectStatus::whereIn('keyword_pst', MovementType::projectStatusKeywords($typeId))
+            ->select('id_pst');
+        return [
+            'movementTypeSelected' => ['required', 'integer', Rule::in(MovementType::ENABLED)],
+            'entryDate' => ['required', 'date_format:d-m-Y H:i'],
+            'projectCode' => [
+                'required', 'string', 'max:100',
+                Rule::exists('wfl_projects', 'code_pro')->where(fn ($query) =>
+                    $query->where('deleted_pro', '!=', 1)->whereIn('status_pro', $allowedStatusIds)
+                ),
+            ],
+            'reservationNumber' => [
+                Rule::requiredIf(MovementType::requiresReservation($typeId)),
+                'nullable', 'string', 'max:100',
+            ],
+            'fiscalId' => [
+                Rule::requiredIf(MovementType::requiresBuilderAndFiscal($typeId)), 'nullable', 'integer',
+                Rule::exists('sec_users', 'id_usr')->where(fn ($query) => $query
+                    ->where('deleted_usr', '!=', 1)
+                    ->whereExists(fn ($roleQuery) => $roleQuery->select(DB::raw(1))
+                        ->from('sec_userroles')
+                        ->whereColumn('sec_userroles.userid_uro', 'sec_users.id_usr')
+                        ->where('sec_userroles.roleid_uro', 8)
+                        ->where('sec_userroles.deleted_uro', '!=', 1)
+                    )
+                ),
+            ],
+            'builderId' => [
+                Rule::requiredIf(MovementType::requiresBuilderAndFiscal($typeId)), 'nullable', 'integer',
+                Rule::exists('sec_users', 'id_usr')->where(fn ($query) => $query
+                    ->where('deleted_usr', '!=', 1)
+                    ->whereExists(fn ($roleQuery) => $roleQuery->select(DB::raw(1))
+                        ->from('sec_userroles')
+                        ->whereColumn('sec_userroles.userid_uro', 'sec_users.id_usr')
+                        ->where('sec_userroles.roleid_uro', 9)
+                        ->where('sec_userroles.deleted_uro', '!=', 1)
+                    )
+                ),
+            ],
+            'requestId' => [
+                Rule::requiredIf($this->loadingRequest),
+                'nullable', 'integer',
+                Rule::exists('mat_materials_summary', 'id_msu')->where(fn ($query) =>
+                    $query->where('deleted_msu', '!=', 1)
+                        ->whereIn('summary_type_id_msu', [MovementType::REQUEST_MATERIALS, MovementType::REQUEST_LOAN])
+                ),
+            ],
+            'lines' => ['array'],
+            'lines.*.material_id' => [
+                'required', 'integer',
+                Rule::exists('mat_materials', 'id_mat')->where(fn ($query) => $query->where('deleted_mat', '!=', 1)),
+            ],
+            'lines.*.status' => ['required', 'integer', Rule::in([1, 2, 3, 4])],
+            'lines.*.tension' => ['required', 'integer', Rule::in([1, 2, 3, 4])],
+            'lines.*.quantity' => ['nullable', function ($attribute, $value, $fail) {
+                if (Quantity::parse($value) === null) {
+                    $fail('La cantidad debe ser un número positivo con hasta 2 decimales.');
+                }
+            }],
+            'lines.*.detail' => ['nullable', 'string', 'max:1000'],
+            'allowEmpty' => ['boolean'],
+        ];
+    }
+
+    public function validationAttributes(): array
+    {
+        return [
+            'movementTypeSelected' => 'tipo de movimiento',
+            'entryDate' => 'fecha',
+            'projectCode' => 'proyecto',
+            'reservationNumber' => 'número de reserva',
+            'fiscalId' => 'fiscal',
+            'builderId' => 'constructor',
+            'requestId' => 'solicitud',
+            'lines.*.material_id' => 'material',
+            'lines.*.status' => 'estado',
+            'lines.*.tension' => 'tensión',
+            'lines.*.quantity' => 'cantidad',
+            'lines.*.detail' => 'detalle',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'movementTypeSelected.required' => 'Seleccione un tipo de movimiento válido.',
+            'projectCode.required' => 'Debe especificar un proyecto.',
+            'projectCode.exists' => 'El proyecto no existe o su estado no permite este movimiento.',
+            'entryDate.date_format' => 'La fecha debe tener el formato día-mes-año hora:minuto.',
+            'reservationNumber.required' => 'Seleccione un número de reserva.',
+            'fiscalId.required' => 'Debe seleccionar el fiscal.',
+            'builderId.required' => 'Debe seleccionar el constructor.',
+            'requestId.exists' => 'La solicitud no existe o no es válida.',
+        ];
+    }
+
+    // ------------------------------------------------------------------ Catalogs
 
     #[Computed]
     public function fiscals()
@@ -110,6 +211,17 @@ class MaterialSummaryCreate extends Component
     }
 
     #[Computed]
+    public function generalWarehouseBalances(): array
+    {
+        $materialIds = array_values(array_unique(array_map(
+            fn ($line) => (int)$line['material_id'],
+            $this->lines
+        )));
+
+        return WarehouseStock::balances($materialIds);
+    }
+
+    #[Computed]
     public function materialResults()
     {
         $term = trim($this->materialSearch);
@@ -127,9 +239,7 @@ class MaterialSummaryCreate extends Component
             ->get(['id_mat', 'code_mat', 'description_mat']);
     }
 
-    /**
-     * Numeros de una linea tomados del stock del proyecto (solo para mostrar).
-     */
+    /** Returns display quantities for a line from the project's stock snapshot. */
     public function lineInfo(array $line): array
     {
         $material = (int)$line['material_id'];
@@ -151,10 +261,11 @@ class MaterialSummaryCreate extends Component
             'pending' => Quantity::format($this->stock()->pending($material)),
             'delivered' => $row['quantity_materials_delivered_to_builder'] ?? 0,
             'available' => Quantity::format($this->stock()->available($material, 0, $status)),
+            'general_warehouse' => $this->generalWarehouseBalances[WarehouseStock::key($material, $status)] ?? 0,
         ];
     }
 
-    // ------------------------------------------------------------------ eventos del formulario
+    // ------------------------------------------------------------------ Form events
 
     public function updatedMovementTypeSelected()
     {
@@ -162,7 +273,7 @@ class MaterialSummaryCreate extends Component
         $this->requestId = '';
         if ($this->projectId)
         {
-            // el estado permitido del proyecto depende del tipo
+            // The allowed project status depends on the movement type.
             $this->resolveProject();
         }
         $this->reservationNumber = '';
@@ -178,17 +289,17 @@ class MaterialSummaryCreate extends Component
 
     public function updatedReservationNumber()
     {
-        // el pendiente de los tipos 3 y 8 se calcula con la reserva elegida
+        // Pending quantities for types 3 and 8 depend on the selected reservation.
         $this->loadStock();
     }
 
     public function resolveProject()
     {
-        $this->resetErrorBag('projectCode');
         $this->projectId = null;
         $this->projectLabel = '';
         $this->reservationOptions = [];
         $this->stockRows = [];
+        $this->validateOnly('projectCode');
 
         $code = trim($this->projectCode);
         if ($code === '')
@@ -196,19 +307,13 @@ class MaterialSummaryCreate extends Component
 
         $project = Project::where('code_pro', $code)->where('deleted_pro', '!=', 1)->first();
         if (!$project)
-        {
-            $this->addError('projectCode', 'No se encuentra el proyecto.');
             return;
-        }
 
         $allowedStatusIds = ProjectStatus::whereIn('keyword_pst', MovementType::projectStatusKeywords((int)$this->movementTypeSelected))
             ->pluck('id_pst')
             ->all();
         if (!in_array((int)$project->status_pro, $allowedStatusIds, true))
-        {
-            $this->addError('projectCode', 'El estado del proyecto no permite este movimiento.');
             return;
-        }
 
         $this->projectId = (int)$project->id_pro;
         $this->projectLabel = $project->code_pro;
@@ -244,15 +349,13 @@ class MaterialSummaryCreate extends Component
         $this->resetErrorBag();
     }
 
-    // ------------------------------------------------------------------ lineas
+    // ------------------------------------------------------------------ Lines
 
     public function addMaterial(int $materialId)
     {
+        $this->validateOnly('projectCode');
         if (!$this->projectId)
-        {
-            $this->addError('projectCode', 'Debe especificar un proyecto.');
             return;
-        }
 
         $material = Material::where('deleted_mat', '!=', 1)->find($materialId);
         if ($material)
@@ -274,21 +377,16 @@ class MaterialSummaryCreate extends Component
         $this->resetLinesAndErrors();
     }
 
-    /**
-     * Rellena la tabla con lo que el tipo de movimiento puede mover (sin cantidades).
-     */
+    /** Fills the table with materials available for the selected movement type. */
     public function showAll()
     {
+        $this->validateOnly('projectCode');
+        if ($this->needsReservation)
+            $this->validateOnly('reservationNumber');
         if (!$this->projectId)
-        {
-            $this->addError('projectCode', 'Debe especificar un proyecto.');
             return;
-        }
         if ($this->needsReservation && $this->reservationNumber === '')
-        {
-            $this->addError('reservationNumber', 'Seleccione un Nro. de reserva.');
             return;
-        }
 
         $type = (int)$this->movementTypeSelected;
         $lines = [];
@@ -296,7 +394,7 @@ class MaterialSummaryCreate extends Component
         foreach ($this->stockRows as $row)
         {
             $material = (int)$row['material_id'];
-            // El stock no separa tensiones; usar "Indefinido" solo como referencia de la linea.
+            // Stock is not split by tension; use "Undefined" as the line's reference value.
             $tension = MaterialSummaryPaginationHandler::UNDEFINED_ID;
             $status = (int)$row['status_id_prm'];
 
@@ -304,7 +402,7 @@ class MaterialSummaryCreate extends Component
             {
                 case MovementType::PICKED_UP_FROM_CRE:
                 case MovementType::REQUEST_LOAN:
-                    // una linea por material con pendiente; se asume Nuevo (el encargado puede cambiarlo)
+                    // Add one line per material with a pending quantity, defaulting to New.
                     if (Quantity::fromDb($row['pending_material_in_cre']) > 0 && !isset($seenMaterials[$material]))
                     {
                         $seenMaterials[$material] = true;
@@ -313,13 +411,20 @@ class MaterialSummaryCreate extends Component
                     break;
 
                 case MovementType::BUILDER_RETURNS:
-                    // lo entregado al constructor; lo retirado de obra se agrega con el buscador
+                    // Add delivered materials; materials removed from the site can be added with search.
                     if (Quantity::fromDb($row['quantity_materials_delivered_to_builder']) > 0)
                         $lines[] = $this->newLine($material, $row['material_code'], $row['material_description'], $tension, 1);
                     break;
 
+                case MovementType::DELIVERED_TO_BUILDER:
+                case MovementType::DELIVERED_TO_BUILDER_LOAN:
+                    //Show all materials assigned to the project, even if the available balance is zero; physical availability is validated when saving.
+                    if (Quantity::fromDb($row['quantity_assigned_materials']) > 0)
+                        $lines[] = $this->newLine($material, $row['material_code'], $row['material_description'], $tension, $status);
+                    break;
+
                 default:
-                    // salidas y solicitudes: una linea por fila con disponible
+                    // Outputs and requests add one line per row with available stock.
                     if (Quantity::fromDb($row['quantity_in_warehouse']) > 0)
                         $lines[] = $this->newLine($material, $row['material_code'], $row['material_description'], $tension, $status);
             }
@@ -328,9 +433,7 @@ class MaterialSummaryCreate extends Component
         $this->movementErrors = [];
     }
 
-    /**
-     * Coloca en la linea la cantidad maxima permitida por las reglas (no aplica a devoluciones en estado viejo).
-     */
+    /** Sets the maximum quantity allowed by the movement rules. */
     public function useMax(int $index)
     {
         if (!isset($this->lines[$index]))
@@ -343,7 +446,7 @@ class MaterialSummaryCreate extends Component
         $type = (int)$this->movementTypeSelected;
         $stock = $this->stock();
 
-        $used = 0; // lo que ya piden las otras lineas que comparten el mismo tope
+        $used = 0; // Quantity already used by other lines with the same limit.
         foreach ($this->lines as $i => $other)
         {
             if ($i === $index)
@@ -374,8 +477,14 @@ class MaterialSummaryCreate extends Component
                 break;
             case MovementType::BUILDER_RETURNS:
                 if ($status !== 1)
-                    return; // sin tope
+                    return; // No limit applies.
                 $max = $stock->deliveredNewNet($material) - $used;
+                break;
+            case MovementType::DELIVERED_TO_BUILDER:
+            case MovementType::DELIVERED_TO_BUILDER_LOAN:
+            case MovementType::DELIVERED_TO_CRE:
+                $balance = $this->generalWarehouseBalances[WarehouseStock::key($material, $status)] ?? 0;
+                $max = Quantity::fromDb($balance) - $used;
                 break;
             default:
                 $max = $stock->available($material, $tension, $status) - $used;
@@ -398,25 +507,25 @@ class MaterialSummaryCreate extends Component
         ];
     }
 
-    // ------------------------------------------------------------------ solicitud de origen (request-id de Serebo)
+    // ------------------------------------------------------------------ Source request
 
     public function loadRequest()
     {
+        $this->loadingRequest = true;
+        try {
+            $this->validateOnly('requestId');
+        } finally {
+            $this->loadingRequest = false;
+        }
         $this->resetLinesAndErrors();
         $request = app(RegisterWarehouseMovement::class)->loadRequest((int)$this->requestId);
         if (!$request)
-        {
-            $this->addError('requestId', 'No se encuentra la lista de solicitud.');
             return;
-        }
 
-        // la entrega que corresponde a cada solicitud
+        // Map each request type to its corresponding delivery type.
         $deliveryType = [MovementType::REQUEST_MATERIALS => MovementType::DELIVERED_TO_BUILDER, MovementType::REQUEST_LOAN => MovementType::DELIVERED_TO_BUILDER_LOAN][$request['type_id']] ?? null;
         if ($deliveryType === null)
-        {
-            $this->addError('requestId', 'Debe ingresar un codigo de una solicitud de materiales o de prestamo.');
             return;
-        }
 
         $summary = MaterialSummary::find($request['id']);
         $project = Project::find($request['project_id']);
@@ -441,21 +550,28 @@ class MaterialSummaryCreate extends Component
         }
     }
 
-    // ------------------------------------------------------------------ guardar
+    // ------------------------------------------------------------------ Save
 
     public function save()
     {
         $this->authorizeMovement();
+        $this->validate();
         $this->movementErrors = [];
-        $this->resetErrorBag();
+
+        $projectId = (int) Project::where('code_pro', $this->projectCode)
+            ->where('deleted_pro', '!=', 1)
+            ->value('id_pro');
+        $this->projectId = $projectId;
+
+        $entryDate = $this->entryDateForDb();
 
         $header = [
             'type_id' => (int)$this->movementTypeSelected,
-            'project_id' => (int)$this->projectId,
+            'project_id' => $projectId,
             'builder_id' => $this->builderId ? (int)$this->builderId : null,
             'fiscal_id' => $this->fiscalId ? (int)$this->fiscalId : null,
             'reservation_number' => $this->reservationNumber,
-            'entry_date' => $this->entryDateForDb(),
+            'entry_date' => $entryDate,
             'allow_empty' => $this->allowEmpty,
         ];
         $lines = array_map(fn ($l) => [
@@ -479,46 +595,28 @@ class MaterialSummaryCreate extends Component
         catch (MovementRejectedException $e)
         {
             $this->movementErrors = $e->errors();
-            foreach ($e->errors() as $error)
-            {
-                $this->addError(self::fieldToProperty($error['field']), $error['message']);
-            }
             return;
         }
 
         $message = 'El movimiento se registro correctamente. Codigo: ' . $summary->getKey();
         session()->flash('success', $message);
-        $this->reset(['requestId', 'lines', 'allowEmpty', 'movementErrors', 'materialSearch']);
-        $this->loadStock(); // refresca los numeros mostrados
+        $this->dispatch('movement-saved', url: route('admin.materials-summary.movement-pdf', $summary->getKey()));
+        return redirect()->route('admin.materials-summary.index');
     }
 
-    /**
-     * Gancho para spatie/laravel-permission + policy (pendiente).
-     */
+    /** Authorization hook for the movement policy. */
     protected function authorizeMovement(): void
     {
         // $this->authorize('create', MaterialSummary::class);
     }
 
-    /** d-m-Y (flatpickr) -> Y-m-d. Vacio si la fecha no existe (por ejemplo 31-02-2026). */
+    /** Converts d-m-Y (flatpickr) to Y-m-d. */
     private function entryDateForDb(): string
     {
-        $date = DateTime::createFromFormat('d-m-Y', $this->entryDate);
-        if (!$date || $date->format('d-m-Y') !== $this->entryDate)
+        $date = DateTime::createFromFormat('d-m-Y H:i', $this->entryDate);
+        if (!$date || $date->format('d-m-Y H:i') !== $this->entryDate)
             return '';
-        return $date->format('Y-m-d');
+        return $date->format('Y-m-d H:i:s');
     }
 
-    private static function fieldToProperty(string $field): string
-    {
-        return [
-            'project_id' => 'projectCode',
-            'builder_id' => 'builderId',
-            'fiscal_id' => 'fiscalId',
-            'reservation_number' => 'reservationNumber',
-            'entry_date' => 'entryDate',
-            'request_id' => 'requestId',
-            'type_id' => 'movementTypeSelected',
-        ][$field] ?? 'lines';
-    }
 }

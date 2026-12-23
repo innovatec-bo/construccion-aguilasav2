@@ -3,8 +3,8 @@
 namespace App\Warehouse;
 
 /**
- * Configuracion de los tipos de movimiento habilitados en el formulario de Serebo2.
- * IDs = mat_materials_summary_types.id_mqt. Reemplaza los arrays que en Serebo estaban repetidos en el
+ * Configuracion de los tipos de movimiento habilitados en el formulario de la version 2.
+ * IDs = mat_materials_summary_types.id_mqt. Reemplaza los arrays que en la version 1 estaban repetidos en el
  * controlador ([4,10,11,14,15,17,18], [2,3,8]), en WarehouseHandler.ts y en las vistas.
  *
  * Etapa 1: registrar movimiento (3, 4, 8, 17, 18) y solicitar (14, 15).
@@ -39,7 +39,7 @@ final class MovementType
 		self::BUILDER_RETURNS,
 	];
 
-	/** Tipos que piden numero de reserva (en Serebo: el selector solo se muestra para 3 y 8). */
+	/** Tipos que piden numero de reserva (en la version 1: el selector solo se muestra para 3 y 8). */
 	private const WITH_RESERVATION = [
 		self::PICKED_UP_FROM_CRE,
 		self::DELIVERED_TO_CRE,

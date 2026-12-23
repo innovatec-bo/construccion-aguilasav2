@@ -2,10 +2,6 @@
 
 @section('title', 'Detalle de movimiento')
 
-@section('breadcrumb')
-    {{ Breadcrumbs::render('admin.materials-summary.show', $materialsSummary) }}
-@stop
-
 @section('content')
     <div class="row justify-content-center">
         <div class="col-md-10">
@@ -17,7 +13,7 @@
                     <div class="card-tools">
                         <div class="input-group input-group-sm" style="">
                             <a class="btn btn-xs btn-primary d-print-none float-right mx-1" href='{{url()->previous()}}'>Volver</a>
-                            <a class="btn btn-xs btn-info d-print-none float-right" href='javascript:void(0)' onclick='window.print();'><i class="fa fa-print fa-fw"></i> Imprimir</a>
+                            <a class="btn btn-xs btn-info d-print-none float-right" href='{{route('admin.materials-summary.movement-pdf', $materialsSummary)}}' target="_blank"><i class="fa fa-print fa-fw"></i> Imprimir</a>
                             @can('admin.materials-summary.edit')
                                 <a class="btn btn-xs btn-secondary d-print-none float-right mx-1"   href='{{route('admin.materials-summary.edit', $materialsSummary)}}'><i class="fa fa-pen fa-fw"></i> Editar</a>    
                             @endcan
@@ -25,13 +21,6 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    <div class="row">
-                        <div class="col-lg-12">
-                            
-                            
-                            
-                        </div>
-                    </div>
                     <div class="row invoice-info">
                         <div class="col-sm-4 invoice-col">
                             <address class="mb-1">
