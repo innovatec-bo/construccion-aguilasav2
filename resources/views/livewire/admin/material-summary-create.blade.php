@@ -12,7 +12,7 @@
         </div>
         <div class="d-flex align-content-center flex-wrap gap-4">
             <div class="d-flex gap-4">
-                <button class="btn btn-sm btn-primary waves-effect" wire:click="save" wire:loading.attr="disabled">Guardar</button>
+                <button class="btn btn-primary waves-effect" wire:click="save" wire:loading.attr="disabled">Guardar</button>
             </div>
         </div>
 

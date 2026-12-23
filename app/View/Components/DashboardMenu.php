@@ -37,7 +37,7 @@ class DashboardMenu extends Component
             [
                 'text'        => 'Inicio',
                 'route'       => 'admin.home.index',
-                'icon'        => 'ti ti-smart-home',
+                'icon'        => 'ti tabler-smart-home',
             ],
             // [
             //     'text' => 'Dashboard',
@@ -46,7 +46,7 @@ class DashboardMenu extends Component
             // ],
             [
                 'text'        => 'Proyectos',
-                'icon'        => 'ti ti-folder',
+                'icon'        => 'ti tabler-folder',
                 'can'         => ['admin.projects.index', 'admin.projects.create'],
                 'submenu'     => [
                     [
@@ -65,7 +65,7 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Manos de obra',
-                'icon'        => 'ti ti-file',
+                'icon'        => 'ti tabler-file',
                 'can'         => ['admin.labor-details.index','admin.projects.rectify-manpower'],
                 'submenu'     => [
                     [
@@ -90,7 +90,7 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Almacen',
-                'icon'        => 'ti ti-building-warehouse',
+                'icon'        => 'ti tabler-building-warehouse',
                 'can'         => ['admin.materials-summary.index','admin.materials-summary.load-initial-list','admin.builder-debts-report.index','admin.materials.material-summary'],
                 'submenu'     => [
                     [
@@ -152,7 +152,7 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Almacen interno',
-                'icon'        => 'ti ti-building-warehouse',
+                'icon'        => 'ti tabler-building-warehouse',
                 'can'         => ['admin.internal-warehouses.index'],
                 'submenu'     => [
                     [
@@ -164,13 +164,13 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Poda',
-                'icon'        => 'ti ti-scissors',
+                'icon'        => 'ti tabler-scissors',
                 'route'       => 'admin.tree-prunings.index',
                 'can'         => ['admin.tree-prunings.index', 'admin.tree-prunings.create'],
             ],
             [
                 'text'        => 'Estructuras',
-                'icon'        => 'ti ti-box',
+                'icon'        => 'ti tabler-box',
                 'can'         => ['admin.building-structures.index','admin.building-structures.upload-default-materials'],
                 'submenu'     => [
                     [
@@ -189,7 +189,7 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Materiales',
-                'icon'        => 'ti ti-shape',
+                'icon'        => 'ti tabler-shape',
                 'can'         => ['admin.materials.index', 'admin.materials.create'],
                 'submenu'     => [
                     [
@@ -208,7 +208,7 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Observaciones externas',
-                'icon'        => 'ti ti-eye',
+                'icon'        => 'ti tabler-eye',
                 'can'         => ['admin.external-observations.index', 'admin.external-observations.create'],
                 'submenu'     => [
                     [
@@ -227,14 +227,14 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Contratos',
-                'icon'        => 'ti ti-file',
+                'icon'        => 'ti tabler-file',
                 'route'       => 'admin.contracts.index',
                 'can'         => ['admin.contracts.index', 'admin.contracts.create'],
             ],
             // ['header' => 'SEGURIDAD', 'can' => ['admin.users.index', 'admin.users.create', 'admin.permissions.index', 'admin.permissions.create','admin.roles.index', 'admin.roles.create']],
             [
                 'text'        => 'Usuarios',
-                'icon'        => 'ti ti-users',
+                'icon'        => 'ti tabler-users',
                 'can'         => ['admin.users.index', 'admin.users.create'],
                 'submenu'     => [
                     [
@@ -253,7 +253,7 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Permisos',
-                'icon'        => 'ti ti-list-check',
+                'icon'        => 'ti tabler-list-check',
                 'can'         => ['admin.permissions.index', 'admin.permissions.create'],
                 'submenu'     => [
                     [
@@ -272,7 +272,7 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Roles',
-                'icon'        => 'ti ti-user-check',
+                'icon'        => 'ti tabler-user-check',
                 'can'         => ['admin.roles.index', 'admin.roles.create'],
                 'submenu'     => [
                     [
@@ -291,7 +291,7 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Estados de proyecto',
-                'icon'        => 'ti ti-hierarchy-2',
+                'icon'        => 'ti tabler-hierarchy-2',
                 'can'         => ['admin.project-status.index', 'admin.project-status.create'],
                 'submenu'     => [
                     [
@@ -310,7 +310,7 @@ class DashboardMenu extends Component
             ],
             [
                 'text'        => 'Configuracion',
-                'icon'        => 'ti ti-settings',
+                'icon'        => 'ti tabler-settings',
                 'can'         => ['admin.status-management-settings.edit'],
                 'submenu'     => [
                     [
@@ -329,7 +329,7 @@ class DashboardMenu extends Component
             ],
             // [
             //     'text'        => 'Documentacion',
-            //     'icon'        => 'ti ti-smart-home',
+            //     'icon'        => 'ti tabler-smart-home',
             //     'url'       => '/administracion/docs'
             // ],
         ];
