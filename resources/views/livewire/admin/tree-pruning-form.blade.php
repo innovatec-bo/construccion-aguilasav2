@@ -44,7 +44,7 @@
                             {{-- wire:click="$dispatch('showModal', {data: {'alias' : 'admin.tree-pruning-create','params' :{'projectBudget':{{$projectBudget}} }}})" --}}
                             >
                             <span>
-                                <i class="ti ti-plus me-md-1"></i>
+                                <i class="icon-base ti tabler-plus me-md-1"></i>
                                 <span class="d-md-inline-block d-none">Agregar poda</span>
                             </span>
                         </button>
@@ -71,7 +71,7 @@
                 <th class="px-2">Tipo de poda</th>
                 <th class="px-2">Antes</th>
                 <th class="px-2">Despu&eacute;s</th>
-                <th class="px-2"><i class="ti ti-dots-vertical"></i></th>
+                <th class="px-2"><i class="icon-base ti tabler-dots-vertical"></i></th>
               </tr>
             </thead>
             <tbody>
@@ -100,16 +100,16 @@
                     </td>
                     <td class="px-2 text-center">
                         <div class="dropdown">
-                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-dots-vertical"></i></button>
+                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false"><i class="icon-base ti tabler-dots-vertical"></i></button>
                             <div class="dropdown-menu" style="">
                                 <a class="dropdown-item waves-effect" wire:loading.class="disabled" wire:click="openFormToEditTreePruning({{$treePruning}})" href="javascript:void(0);">
-                                    <i class="ti ti-edit me-1"></i> Editar
+                                    <i class="icon-base ti tabler-edit me-1"></i> Editar
                                 </a>
                                 <a class="dropdown-item waves-effect" 
                                     wire:loading.class="disabled" href="javascript:void(0);"
                                     wire:click="$dispatch('showModal', {data: {'alias' : 'confirm-delete-modal','size':'modal-sm','params' :{objectToDelete:{{ $treePruning->id }}, model:'App\\Models\\TreePruning' }}})"
                                     >
-                                    <i class="ti ti-trash me-1"></i> Eliminar
+                                    <i class="icon-base ti tabler-trash me-1"></i> Eliminar
                                 </a>
                             </div>
                         </div>

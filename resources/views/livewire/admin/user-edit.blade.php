@@ -19,7 +19,7 @@
                   <div class="button-wrapper">
                       <label for="upload" class="btn btn-primary me-2 mb-3 waves-effect waves-light" tabindex="0">
                           <span class="d-none d-sm-block">Seleccionar foto</span>
-                          <i class="ti ti-upload d-block d-sm-none"></i>
+                          <i class="icon-base ti tabler-upload d-block d-sm-none"></i>
                           <input type="file" wire:model.live="image" id="upload" class="account-file-input" hidden="" accept="image/png, image/jpeg">
                       </label>
                   </div>
@@ -94,7 +94,7 @@
                   <div class="col-md-12">
                       <button type="button" class="btn btn-primary btn-next waves-effect waves-light" wire:click="save">
                           <span class="align-middle d-sm-inline-block d-none me-sm-1">Guardar</span>
-                          <i class="ti ti-device-floppy d-block d-sm-none"></i>
+                          <i class="icon-base ti tabler-device-floppy d-block d-sm-none"></i>
                       </button>
                   </div>
               </div>

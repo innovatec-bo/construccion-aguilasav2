@@ -13,7 +13,7 @@
                 @if(count($projectList) == 0)
                     <div class="alert alert-solid-danger d-flex align-items-center" role="alert">
                         <span class="alert-icon rounded">
-                            <i class="ti ti-ban"></i>
+                            <i class="icon-base ti tabler-ban"></i>
                         </span>
                         No se reconoci&oacute; ninguno de los proyectos especificados:<br>
                         {{implode(', ', $projectCodesArray)}}
@@ -21,7 +21,7 @@
                 @elseif(count($projectList) > 0)
                     <div class="alert alert-solid-success d-flex align-items-center" role="alert">
                         <span class="alert-icon rounded">
-                            <i class="ti ti-check"></i>
+                            <i class="icon-base ti tabler-check"></i>
                         </span>
                         {!!count($projectList) == 1? 'Se registr&oacute; incidencia a un proyecto':'Se registraron incidencias a '.count($projectList).' proyectos'!!}
                     </div>
@@ -30,7 +30,7 @@
                 @if ($showProjectsNotFound)
                     <div class="alert alert-solid-warning d-flex align-items-center" role="alert">
                         <span class="alert-icon rounded">
-                            <i class="ti ti-bell"></i>
+                            <i class="icon-base ti tabler-bell"></i>
                         </span>
                         @if (count($this->projectCodesArray) == 1)
                             El siguiente proyecto no se encontr&oacute; en el sistema:
@@ -55,7 +55,7 @@
                         <div class="input-group input-group-sm date" wire:ignore>
                             <input class="form-control" id="incidentDate" readonly type="text" value="{{$incidentDate}}" placeholder="dd-mm-yyyy">
                             <span class="input-group-text input-group-append" role="button">
-                                <i class="ti ti-calendar"></i>
+                                <i class="icon-base ti tabler-calendar"></i>
                             </span>
                         </div>
                         @error('incidentDate')

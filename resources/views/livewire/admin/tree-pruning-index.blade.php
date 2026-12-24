@@ -31,7 +31,7 @@
                                 <th>Estado actual</th>
                                 <th>Estaqueador</th>
                                 <th>Arboles<br>registrados</th>
-                                <th style=""><i class="ti ti-dots-vertical"></i></th>
+                                <th style=""><i class="icon-base ti tabler-dots-vertical"></i></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -67,10 +67,10 @@
                                     </td>
                                     <td>
                                         <div class="dropdown">
-                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-dots-vertical"></i></button>
+                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false"><i class="icon-base ti tabler-dots-vertical"></i></button>
                                             <div class="dropdown-menu" style="">
                                                 <a class="dropdown-item waves-effect" wire:loading.class="disabled" target="_blank" href="{{route('admin.tree-prunings.form', $budget)}}">
-                                                    <i class="ti ti-eye me-1"></i> Ver detalle
+                                                    <i class="icon-base ti tabler-eye me-1"></i> Ver detalle
                                                 </a>
                                             </div>
                                         </div>

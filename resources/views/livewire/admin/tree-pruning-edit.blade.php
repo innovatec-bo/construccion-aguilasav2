@@ -163,7 +163,7 @@
                             <div class="button-wrapper position-absolute m-1">
                                 <label for="before" class="btn btn-xs btn-primary me-2 mb-3 waves-effect waves-light" tabindex="0">
                                     <span class="d-none d-sm-block">Seleccionar foto</span>
-                                    <i class="ti ti-upload d-block d-sm-none"></i>
+                                    <i class="icon-base ti tabler-upload d-block d-sm-none"></i>
                                     <input type="file" wire:model.live="before" id="before" class="account-file-input" hidden="" accept="image/png, image/jpeg">
                                 </label>
                             </div>
@@ -185,7 +185,7 @@
                             <div class="button-wrapper position-absolute m-1">
                                 <label for="after" class="btn btn-xs btn-primary me-2 mb-3 waves-effect waves-light" tabindex="0">
                                     <span class="d-none d-sm-block">Seleccionar foto</span>
-                                    <i class="ti ti-upload d-block d-sm-none"></i>
+                                    <i class="icon-base ti tabler-upload d-block d-sm-none"></i>
                                     <input type="file" wire:model.live="after" id="after" class="account-file-input" hidden="" accept="image/png, image/jpeg">
                                 </label>
                             </div>

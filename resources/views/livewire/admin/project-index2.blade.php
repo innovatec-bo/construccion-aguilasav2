@@ -12,11 +12,11 @@
         </div>
         <div class="d-flex align-content-center flex-wrap gap-4">
             <div class="d-flex gap-4">
-                <button class="btn btn-sm btn-primary waves-effect"
+                <button class="btn btn-primary waves-effect"
                 wire:click="$dispatch('showModal', {data: {'alias' : 'admin.incident-create','size':'modal-sm','params' :{} }})"
                 >Registrar incidencia</button>
                 @can('admin.projects.create')
-                    <a href="{{route('admin.projects.create')}}" class="btn btn-sm btn-primary waves-effect">Nuevo proyecto</a>
+                    <a href="{{route('admin.projects.create')}}" class="btn btn-primary waves-effect">Nuevo proyecto</a>
                 @endcan
             </div>
         </div>
@@ -75,7 +75,7 @@
     <div class="col-md-4 d-flex align-items-end justify-content-md-end mt-4 mt-md-0" wire:ignore>
         <div class="dropdown">
             <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle waves-effect" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
-                <i class="ti ti-columns me-1"></i> Columnas
+                <i class="icon-base ti tabler-columns me-1"></i> Columnas
             </button>
             <div class="dropdown-menu dropdown-menu-end p-3" style="min-width: 260px;">
                 @foreach (collect($columns)->groupBy('group', true) as $group => $items)
@@ -113,7 +113,7 @@
                                 @isset($cols['delivered']) <th>Entregado a<br>constructor</th> @endisset
                                 @isset($cols['built']) <th>Construido</th> @endisset
                                 @isset($cols['conciliated']) <th>Conciliado</th> @endisset
-                                <th class="text-center"><i class="ti ti-dots-vertical"></i></th>
+                                <th class="text-center"><i class="icon-base ti tabler-dots-vertical"></i></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -180,7 +180,7 @@
 
                                     <td class="text-center px-2">
                                         <div class="dropdown">
-                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false" wire:loading.class="disabled"><i class="ti ti-dots-vertical"></i></button>
+                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false" wire:loading.class="disabled"><i class="icon-base ti tabler-dots-vertical"></i></button>
                                             <div class="dropdown-menu" style="">
                                                 @can('admin.projects.edit')
                                                     <a class="dropdown-item waves-effect" target="_blank" wire:loading.class="disabled" href="{{ route('admin.projects.edit', $project->id_pro) }}">Editar</a>

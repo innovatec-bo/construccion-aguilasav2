@@ -1,6 +1,6 @@
 <div class="card h-100">
     <div class="card-header d-flex justify-content-between">
-      <h5 class="card-title m-0 me-2 pt-1 mb-2 d-flex align-items-center"><i class="ti ti-list-details me-3"></i> Actividad</h5>
+      <h5 class="card-title m-0 me-2 pt-1 mb-2 d-flex align-items-center"><i class="icon-base ti tabler-list-details me-3"></i> Actividad</h5>
     </div>
     <div class="card-body pb-xxl-0 ps-0 pe-2 small">
       <ul class="timeline mb-0">

@@ -109,7 +109,7 @@
                     <div class="col-md-4 col-6">
                       <div class="d-flex align-items-center">
                         <div class="badge rounded bg-label-info me-4 p-2">
-                            <i class="ti ti-folder ti-lg"></i></div>
+                            <i class="icon-base ti tabler-folder icon-28px"></i></div>
                         <div class="card-info">
                           <h5 class="mb-0">{{$project->code_pro}}</h5>
                           <small>Proyecto</small>
@@ -119,7 +119,7 @@
                     <div class="col-md-4 col-6">
                       <div class="d-flex align-items-center">
                         <div class="badge rounded bg-label-danger me-4 p-2">
-                            <i class="ti ti-trending-up ti-lg"></i>
+                            <i class="icon-base ti tabler-trending-up icon-28px"></i>
                         </div>
                         <div class="card-info">
                           <h5 class="mb-0">{{number_format($project->productionAmount,2,'.',',')}}</h5>
@@ -130,7 +130,7 @@
                     <div class="col-md-4 col-6">
                       <div class="d-flex align-items-center">
                         <div class="badge rounded bg-label-success me-4 p-2">
-                            <i class="ti ti-activity ti-lg"></i>
+                            <i class="icon-base ti tabler-activity icon-28px"></i>
                         </div>
                         <div class="card-info">
                           <h5 class="mb-0">{{$project->status->status_name_pst}}</h5>
@@ -148,7 +148,7 @@
                           <div class="d-flex align-items-center mb-2">
                             <div class="avatar me-4">
                                 <span class="avatar-initial rounded bg-label-primary">
-                                    <i class="ti ti-currency-dollar ti-28px"></i>
+                                    <i class="icon-base ti tabler-currency-dollar icon-28px"></i>
                                 </span>
                             </div>
                             <h4 class="mb-0">{{number_format($project->currentBudget,2,'.',',')}}</h4>
@@ -163,7 +163,7 @@
                           <div class="d-flex align-items-center mb-2">
                             <div class="avatar me-4">
                                 <span class="avatar-initial rounded bg-label-primary">
-                                    <i class="ti ti-settings ti-28px"></i>
+                                    <i class="icon-base ti tabler-settings icon-28px"></i>
                                 </span>
                             </div>
                             <h4 class="mb-0">{{$project->system->name}}</h4>
@@ -179,7 +179,7 @@
                           <div class="d-flex align-items-center mb-2">
                             <div class="avatar me-4">
                                 <span class="avatar-initial rounded bg-label-primary">
-                                    <i class="ti ti-calendar ti-28px"></i>
+                                    <i class="icon-base ti tabler-calendar icon-28px"></i>
                                 </span>
                             </div>
                             <h6 class="mb-0">
@@ -200,7 +200,7 @@
                           <div class="d-flex align-items-center mb-2">
                             <div class="avatar me-4">
                                 <span class="avatar-initial rounded bg-label-primary">
-                                    <i class="ti ti-user ti-28px"></i>
+                                    <i class="icon-base ti tabler-user icon-28px"></i>
                                 </span>
                             </div>
                             <h6 class="mb-0">{{$project->creFiscal->fullName}}</h6>
@@ -216,7 +216,7 @@
                           <div class="d-flex align-items-center mb-2">
                             <div class="avatar me-4">
                                 <span class="avatar-initial rounded bg-label-primary">
-                                    <i class="ti ti-map-pin ti-28px"></i>
+                                    <i class="icon-base ti tabler-map-pin icon-28px"></i>
                                 </span>
                             </div>
                             <h6 class="mb-0">{{$project->address_pro}}</h6>
@@ -232,7 +232,7 @@
                           <div class="d-flex align-items-center mb-2">
                             <div class="avatar me-4">
                                 <span class="avatar-initial rounded bg-label-primary">
-                                    <i class="ti ti-shape ti-28px"></i>
+                                    <i class="icon-base ti tabler-shape icon-28px"></i>
                                 </span>
                             </div>
                             <h4 class="mb-0">{{$project->points_pro}}p/{{$project->distance_pro}}Km</h4>

@@ -35,7 +35,7 @@
     <div class="col-md-12 col-lg-4 d-flex align-items-end justify-content-lg-end mb-4">
         @can('admin.users.export')
             <button class="btn btn-sm btn-outline-secondary waves-effect" wire:click="export" wire:loading.class="disabled">
-                <i class="ti ti-file-export me-1"></i> Exportar
+                <i class="icon-base ti tabler-file-export me-1"></i> Exportar
             </button>
         @endcan
     </div>
@@ -50,7 +50,7 @@
                                 <th style="width: 80px">ID</th>
                                 <th>Nombre completo</th>
                                 <th>Roles</th>
-                                <th class="text-center" style="width: 100px"><i class="ti ti-dots-vertical"></i></th>
+                                <th class="text-center" style="width: 100px"><i class="icon-base ti tabler-dots-vertical"></i></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -78,14 +78,14 @@
                                     <td class="text-center">
                                         <div class="dropdown">
                                             <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Opciones de {{ $user->fullName }}">
-                                                <i class="ti ti-dots-vertical"></i>
+                                                <i class="icon-base ti tabler-dots-vertical"></i>
                                             </button>
                                             <div class="dropdown-menu dropdown-menu-end">
                                                 @can('admin.users.edit')
-                                                    <a class="dropdown-item" href="{{ route('admin.users.edit', $user) }}"><i class="ti ti-edit me-1"></i> Editar</a>
+                                                    <a class="dropdown-item" href="{{ route('admin.users.edit', $user) }}"><i class="icon-base ti tabler-edit me-1"></i> Editar</a>
                                                 @endcan
                                                 @can('admin.users.show')
-                                                    <a class="dropdown-item" href="{{ route('admin.users.show', $user) }}"><i class="ti ti-eye me-1"></i> Ver</a>
+                                                    <a class="dropdown-item" href="{{ route('admin.users.show', $user) }}"><i class="icon-base ti tabler-eye me-1"></i> Ver</a>
                                                 @endcan
                                             </div>
                                         </div>

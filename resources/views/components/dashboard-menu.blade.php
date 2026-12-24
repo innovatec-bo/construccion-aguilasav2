@@ -8,8 +8,8 @@
         </a>
 
         <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">
-            <i class="ti menu-toggle-icon d-none d-xl-block ti-sm align-middle"></i>
-            <i class="ti ti-x d-block d-xl-none ti-sm align-middle"></i>
+            <i class="icon-base ti menu-toggle-icon d-none d-xl-block ti-sm align-middle"></i>
+            <i class="icon-base ti tabler-x d-block d-xl-none ti-sm align-middle"></i>
         </a>
     </div>
     <div class="menu-inner-shadow"></div>

@@ -88,7 +88,7 @@
                                     </td>
                                     <td class="text-center d-print-none">
                                         @can('admin.labor-costs.edit')
-                                            <a href="{{route('admin.labor-costs.edit', $laborCost)}}" class="btn btn-icon btn-text-secondary waves-effect waves-light rounded-pill"><i class="ti ti-edit ti-md"></i></a>
+                                            <a href="{{route('admin.labor-costs.edit', $laborCost)}}" class="btn btn-icon btn-text-secondary waves-effect waves-light rounded-pill"><i class="icon-base ti tabler-edit ti-md"></i></a>
                                             {{-- <a href="{{route('admin.labor-costs.edit', $laborCost)}}" class="btn btn-sm btn-primary py-0" target="_blank"><i class="fas fa-fw fa-pen"></i></a>     --}}
                                         @endcan
                                     </td>

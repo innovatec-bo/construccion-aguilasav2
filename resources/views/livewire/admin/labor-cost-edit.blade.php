@@ -31,15 +31,15 @@
                 @if ($materials->hasPages())
                     <ul class="pagination pagination-sm m-0 float-right">
                         @if ($materials->onFirstPage())
-                            <li class="page-item disabled"><a class="page-link" href="#"><i class="ti ti-chevrons-left ti-sm"></i></a></li>
+                            <li class="page-item disabled"><a class="page-link" href="#"><i class="icon-base ti tabler-chevrons-left ti-sm"></i></a></li>
                         @else
-                            <li class="page-item"><a class="page-link" href="javascript:void(0)" wire:click="previousPage" wire:loading.attr="disabled"><i class="ti ti-chevrons-left ti-sm"></i></a></li>
+                            <li class="page-item"><a class="page-link" href="javascript:void(0)" wire:click="previousPage" wire:loading.attr="disabled"><i class="icon-base ti tabler-chevrons-left ti-sm"></i></a></li>
                         @endif
 
                         @if ($materials->hasMorePages())
-                            <li class="page-item last"><a class="page-link" href="javascript:void(0)" wire:click="nextPage" wire:loading.attr="disabled"><i class="ti ti-chevrons-right ti-sm"></i></a></li>
+                            <li class="page-item last"><a class="page-link" href="javascript:void(0)" wire:click="nextPage" wire:loading.attr="disabled"><i class="icon-base ti tabler-chevrons-right ti-sm"></i></a></li>
                         @else
-                            <li class="page-item disabled"><a class="page-link" href="#"><i class="ti ti-chevrons-right ti-sm"></i></a></li>
+                            <li class="page-item disabled"><a class="page-link" href="#"><i class="icon-base ti tabler-chevrons-right ti-sm"></i></a></li>
                         @endif
                     </ul>
                 @endif

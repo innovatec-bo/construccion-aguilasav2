@@ -14,7 +14,7 @@
                 @can('admin.materials-summary.create')
                     <a href="{{route('admin.materials-summary.create')}}" class="btn btn-primary waves-effect waves-light">
                         <span>
-                            <i class="icon-base ti ti-plus me-0 me-sm-1 icon-16px"></i>
+                            <i class="icon-base ti tabler-plus me-0 me-sm-1 icon-16px"></i>
                             <span class="d-none d-sm-inline-block">Registrar movimiento</span>
                         </span>    
                     </a>
@@ -22,7 +22,7 @@
                 @if (config('features.enable_general_inventory_report'))
                     <a class="btn btn-label-secondary" href="javascript:void(0);" wire:click="downloadMaterialPhysicalInventory">
                         <span>
-                            <i class="icon-base ti ti-download me-0 me-sm-1 icon-16px"></i>
+                            <i class="icon-base ti tabler-download me-0 me-sm-1 icon-16px"></i>
                             <span class="d-none d-sm-inline-block">Inventario general</span>
                         </span>
                     </a>
@@ -30,7 +30,7 @@
                 @if (config('features.enable_movement_material_tracking_report'))
                     <a class="btn btn-label-secondary" href="javascript:void(0);" wire:click="$dispatch('showModal', {data: {'alias' : 'admin.material-movement-tracking-export-preference','size':'modal-sm','params' :{}}})">
                         <span>
-                            <i class="icon-base ti ti-download me-0 me-sm-1 icon-16px"></i>
+                            <i class="icon-base ti tabler-download me-0 me-sm-1 icon-16px"></i>
                             <span class="d-none d-sm-inline-block">Seguimiento de materiales</span>
                         </span>
                     </a>
@@ -98,7 +98,7 @@
                                 <th>Proyecto</th>
                                 <th>Tipo de movimiento</th>
                                 <th>Items</th>
-                                <th style=""><i class="ti ti-dots-vertical"></i></th>
+                                <th style=""><i class="icon-base ti tabler-dots-vertical"></i></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -132,15 +132,15 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="dropdown">
-                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false"><i class="ti ti-dots-vertical"></i></button>
+                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown" aria-expanded="false"><i class="icon-base ti tabler-dots-vertical"></i></button>
                                             <div class="dropdown-menu" style="">
                                                 <a class="dropdown-item waves-effect" wire:loading.class="disabled" target="_blank" href="{{route('admin.materials-summary.show', $materialSummary)}}">
-                                                    <i class="ti ti-eye me-1"></i> Ver
+                                                    <i class="icon-base ti tabler-eye me-1"></i> Ver
                                                 </a>
                                                 @can('admin.materials-summary.edit')
                                                     @if (in_array($materialSummary->summaryType->keyword_mqt, ['materials_picked_up_from_cre','materials_delivered_to_builder','materials_delivered_to_builder_loan','builder_returns_materials']))
                                                         <a class="dropdown-item waves-effect" wire:loading.class="disabled" target="_blank" href="{{route('admin.materials-summary.edit', $materialSummary)}}">
-                                                            <i class="ti ti-edit me-1"></i> Editar
+                                                            <i class="icon-base ti tabler-edit me-1"></i> Editar
                                                         </a>
                                                     @endif
                                                 @endcan
@@ -149,7 +149,7 @@
                                                     wire:loading.class="disabled" href="javascript:void(0);" lv-confirm-action data-record="{{$materialSummary}}"
                                                     wire:click="$dispatch('showModal', {data: {'alias' : 'confirm-delete-modal','size':'modal-sm','params' :{objectToDelete:{{ $materialSummary->id_msu }}, model:'App\\Models\\MaterialSummary' }}})"
                                                     >
-                                                        <i class="ti ti-trash me-1"></i> Eliminar
+                                                        <i class="icon-base ti tabler-trash me-1"></i> Eliminar
                                                     </a>
                                                 @endif
                                             </div>

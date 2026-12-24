@@ -96,15 +96,15 @@
                                     </td>
                                     <td class="text-center">
                                         <div class="dropdown">
-                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="ti ti-dots-vertical"></i></button>
+                                            <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown"><i class="icon-base ti tabler-dots-vertical"></i></button>
                                             <div class="dropdown-menu">
                                                 <a class="dropdown-item waves-effect" href="{{route('admin.external-balance.show', $externalBalance)}}">
-                                                    <i class="ti ti-eye me-1"></i> Ver
+                                                    <i class="icon-base ti tabler-eye me-1"></i> Ver
                                                 </a>
                                                   <a class="dropdown-item waves-effect" href="javascript:void(0);" 
                                                   wire:click="$dispatch('showModal', {data: {'alias' : 'confirm-delete-modal','size':'modal-sm','params' :{objectToDelete:{{ $externalBalance->id }}, model:'App\\Models\\ExternalBalance' }}})"
                                                   >
-                                                    <i class="ti ti-trash me-1"></i> Eliminar
+                                                    <i class="icon-base ti tabler-trash me-1"></i> Eliminar
                                                 </a>
                                             </div>
                                         </div>

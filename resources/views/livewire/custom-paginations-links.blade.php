@@ -18,22 +18,22 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                     {{-- Previous Page Link --}}
                     @if ($paginator->onFirstPage())
                         <li class="page-item disabled" aria-disabled="true">
-                            <span class="page-link"><i class="icon-base ti ti-chevron-left icon-sm"></i></span>
+                            <span class="page-link"><i class="icon-base ti tabler-chevron-left icon-sm"></i></span>
                         </li>
                     @else
                         <li class="page-item">
-                            <button type="button" dusk="previousPage{{ $paginator->getPageName() == 'page' ? '' : '.' . $paginator->getPageName() }}" class="page-link" wire:click="previousPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled"><i class="icon-base ti ti-chevron-left icon-sm"></i></button>
+                            <button type="button" dusk="previousPage{{ $paginator->getPageName() == 'page' ? '' : '.' . $paginator->getPageName() }}" class="page-link" wire:click="previousPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled"><i class="icon-base ti tabler-chevron-left icon-sm"></i></button>
                         </li>
                     @endif
 
                     {{-- Next Page Link --}}
                     @if ($paginator->hasMorePages())
                         <li class="page-item">
-                            <button type="button" dusk="nextPage{{ $paginator->getPageName() == 'page' ? '' : '.' . $paginator->getPageName() }}" class="page-link" wire:click="nextPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled"><i class="icon-base ti ti-chevron-right icon-sm"></i></button>
+                            <button type="button" dusk="nextPage{{ $paginator->getPageName() == 'page' ? '' : '.' . $paginator->getPageName() }}" class="page-link" wire:click="nextPage('{{ $paginator->getPageName() }}')" x-on:click="{{ $scrollIntoViewJsSnippet }}" wire:loading.attr="disabled"><i class="icon-base ti tabler-chevron-right icon-sm"></i></button>
                         </li>
                     @else
                         <li class="page-item disabled" aria-disabled="true">
-                            <span class="page-link" aria-hidden="true"><i class="icon-base ti ti-chevron-right icon-sm"></i></span>
+                            <span class="page-link" aria-hidden="true"><i class="icon-base ti tabler-chevron-right icon-sm"></i></span>
                         </li>
                     @endif
                 </ul>
@@ -59,7 +59,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                             <a class="page-link waves-effect" href="javascript:void(0);" 
                                 wire:click="gotoPage(1, '{{$paginator->getPageName()}}')" 
                                 aria-label="Primera página">
-                                <i class="icon-base ti ti-chevrons-left icon-sm"></i>
+                                <i class="icon-base ti tabler-chevrons-left icon-sm"></i>
                             </a>
                         </li>--}}
                 
@@ -68,7 +68,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                             <a class="page-link waves-effect" href="javascript:void(0);" 
                                 wire:click="previousPage('{{ $paginator->getPageName() }}')" 
                                 aria-label="Página anterior">
-                                <i class="icon-base ti ti-chevron-left icon-sm"></i>
+                                <i class="icon-base ti tabler-chevron-left icon-sm"></i>
                             </a>
                         </li>
                 
@@ -107,7 +107,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                             <a class="page-link waves-effect" href="javascript:void(0);" 
                                 wire:click="nextPage('{{ $paginator->getPageName() }}')" 
                                 aria-label="Página siguiente">
-                                <i class="icon-base ti ti-chevron-right icon-sm"></i>
+                                <i class="icon-base ti tabler-chevron-right icon-sm"></i>
                             </a>
                         </li>
                 
@@ -116,7 +116,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                             <a class="page-link waves-effect" href="javascript:void(0);" 
                                 wire:click="gotoPage({{ $paginator->lastPage() }}, '{{$paginator->getPageName()}}')" 
                                 aria-label="Última página">
-                                <i class="icon-base ti ti-chevrons-right icon-sm"></i>
+                                <i class="icon-base ti tabler-chevrons-right icon-sm"></i>
                             </a>
                         </li> --}}
                     </ul>
